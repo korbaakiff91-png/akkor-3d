@@ -10,9 +10,10 @@ export interface DetectedGlbHeadEyes {
 }
 
 /**
- * Automatically detects the sheep's head, snout tip, face forward direction (even when the head
- * is turned toward the camera in the input photo!), and snaps left/right 3D eye placements
- * directly onto the normalized .GLB skull surface with outward gaze normals.
+ * Automatically detects the sheep's skull crown, unbiased snout tip, and zero-skew face forward axis
+ * (immune to body/neck asymmetry even when the sheep's head is turned toward the camera in the photo),
+ * then snaps symmetrical left & right 3D eye placements directly into the lateral orbital eye sockets
+ * just beneath the ear bases on the normalized .GLB mesh surface.
  */
 export function detectGlbHeadAndEyes(normalizedRoot: THREE.Object3D): DetectedGlbHeadEyes | null {
   normalizedRoot.updateMatrixWorld(true);
@@ -35,7 +36,6 @@ export function detectGlbHeadAndEyes(normalizedRoot: THREE.Object3D): DetectedGl
     const normAttr = geo.attributes.normal;
     normalMat.getNormalMatrix(mesh.matrixWorld);
 
-    // Subsample only if mesh is extremely dense (>35k vertices) to stay instant (<5ms)
     const step = posAttr.count > 35000 ? Math.ceil(posAttr.count / 35000) : 1;
     for (let i = 0; i < posAttr.count; i += step) {
       vPos.fromBufferAttribute(posAttr, i).applyMatrix4(mesh.matrixWorld);
@@ -78,99 +78,132 @@ export function detectGlbHeadAndEyes(normalizedRoot: THREE.Object3D): DetectedGl
   const headSign = hiY / Math.max(1, hiC) >= loY / Math.max(1, loC) ? 1 : -1;
   const headEdge = headSign === 1 ? aMax : aMin;
 
-  // 2. Gather upper-body neck anchor (24%-48% from head edge) & head cluster (front 35%, upper half)
-  const neckAnchor = new THREE.Vector3();
-  let ankC = 0;
+  // 2. Gather upper-body anchor (24%-50% from head edge) & head cluster (front 36%, upper half)
+  const bodyAnchor = new THREE.Vector3();
+  let bodyC = 0;
   const headVerts: Array<{ p: THREE.Vector3; n: THREE.Vector3 }> = [];
 
   for (const item of verts) {
     const a = useX ? item.p.x : item.p.z;
     const frac = ((headEdge - a) * headSign) / Math.max(aSpan, 0.001);
-    if (frac >= 0.24 && frac <= 0.48 && item.p.y > box.min.y + nSy * 0.52) {
-      neckAnchor.add(item.p);
-      ankC++;
+    if (frac >= 0.24 && frac <= 0.5 && item.p.y > box.min.y + nSy * 0.5) {
+      bodyAnchor.add(item.p);
+      bodyC++;
     }
-    if (frac <= 0.35 && item.p.y > box.min.y + nSy * 0.52) {
+    if (frac <= 0.36 && item.p.y > box.min.y + nSy * 0.52) {
       headVerts.push(item);
     }
   }
   if (headVerts.length < 40) return null;
-  if (ankC > 0) neckAnchor.divideScalar(ankC);
+  if (bodyC > 0) bodyAnchor.divideScalar(bodyC);
 
   let headMaxY = -Infinity;
   for (const { p } of headVerts) {
     if (p.y > headMaxY) headMaxY = p.y;
   }
 
-  // 3. Locate the exact snout tip (strictly below ear/crown band so protruding ears are excluded!)
+  // 3. Step A: Rough snout tip via max horizontal distance from bodyAnchor (strictly below ear band)
   let muzzleVerts = headVerts.filter(
-    ({ p }) => p.y < headMaxY - 0.27 && p.y > headMaxY - 0.58
+    ({ p }) => p.y < headMaxY - 0.27 && p.y > headMaxY - 0.56
   );
   if (muzzleVerts.length < 15) {
     muzzleVerts = headVerts.filter(({ p }) => p.y < headMaxY - 0.18);
   }
   if (muzzleVerts.length < 8) return null;
 
-  const scored = muzzleVerts
+  const roughSorted = muzzleVerts
     .map((item) => ({
       item,
-      dist: Math.hypot(item.p.x - neckAnchor.x, item.p.z - neckAnchor.z),
+      dist: Math.hypot(item.p.x - bodyAnchor.x, item.p.z - bodyAnchor.z),
     }))
     .sort((a, b) => b.dist - a.dist);
 
-  const topN = Math.max(8, Math.floor(scored.length * 0.03));
-  const snoutTip = new THREE.Vector3();
-  for (let i = 0; i < topN; i++) {
-    snoutTip.add(scored[i].item.p);
+  const rN = Math.max(12, Math.floor(roughSorted.length * 0.06));
+  const roughSnout = new THREE.Vector3();
+  for (let i = 0; i < rN; i++) {
+    roughSnout.add(roughSorted[i].item.p);
   }
-  snoutTip.divideScalar(topN);
+  roughSnout.divideScalar(rN);
 
-  // 4. Compute skull center behind & above snout -> yields exact horizontal face forward vector
-  const skullCenter = new THREE.Vector3();
-  let skC = 0;
-  for (const { p } of headVerts) {
-    const d = Math.hypot(p.x - snoutTip.x, p.z - snoutTip.z);
-    if (d > 0.13 && d < 0.36 && p.y > snoutTip.y + 0.05) {
-      skullCenter.add(p);
-      skC++;
-    }
-  }
-  if (skC > 0) {
-    skullCenter.divideScalar(skC);
-  } else {
-    skullCenter.copy(neckAnchor);
-  }
-
-  const faceForward = new THREE.Vector3(
-    snoutTip.x - skullCenter.x,
-    0,
-    snoutTip.z - skullCenter.z
+  // 4. Step B: Pure skull crown centroid strictly above & near roughSnout (zero neck/shoulder skew!)
+  const crownVerts = headVerts.filter(
+    ({ p }) =>
+      p.y > headMaxY - 0.13 &&
+      Math.hypot(p.x - roughSnout.x, p.z - roughSnout.z) < 0.42
   );
+  const crown = new THREE.Vector3();
+  if (crownVerts.length >= 6) {
+    for (const { p } of crownVerts) crown.add(p);
+    crown.divideScalar(crownVerts.length);
+  } else {
+    crown.copy(bodyAnchor);
+  }
+
+  // 5. Step C: Unbiased FaceForward = normalize(snout - crown), refined iteratively along face axis
+  const faceForward = new THREE.Vector3(roughSnout.x - crown.x, 0, roughSnout.z - crown.z);
   if (faceForward.lengthSq() < 0.0001) {
     faceForward.set(useX ? headSign : 0, 0, useX ? 0 : headSign);
   } else {
     faceForward.normalize();
   }
 
-  // Horizontal right vector (perpendicular to faceForward)
+  const snoutTip = roughSnout.clone();
+  const nearCrownMuzzle = muzzleVerts.filter(
+    ({ p }) => Math.hypot(p.x - crown.x, p.z - crown.z) < 0.45
+  );
+  const refinePool = nearCrownMuzzle.length >= 12 ? nearCrownMuzzle : muzzleVerts;
+
+  for (let iter = 0; iter < 2; iter++) {
+    const byFwd = refinePool
+      .map((item) => ({
+        item,
+        f: (item.p.x - crown.x) * faceForward.x + (item.p.z - crown.z) * faceForward.z,
+      }))
+      .sort((a, b) => b.f - a.f);
+    const k = Math.max(12, Math.floor(byFwd.length * 0.05));
+    snoutTip.set(0, 0, 0);
+    for (let i = 0; i < k; i++) snoutTip.add(byFwd[i].item.p);
+    snoutTip.divideScalar(k);
+
+    const nextFwd = new THREE.Vector3(snoutTip.x - crown.x, 0, snoutTip.z - crown.z);
+    if (nextFwd.lengthSq() > 0.0004) {
+      faceForward.copy(nextFwd).normalize();
+    }
+  }
+
+  // Horizontal lateral axis perpendicular to unbiased faceForward
   const faceRight = new THREE.Vector3(-faceForward.z, 0, faceForward.x).normalize();
 
   const headHeight = THREE.MathUtils.clamp(headMaxY - snoutTip.y, 0.28, 0.46);
-  const eyeY = snoutTip.y + headHeight * 0.46;
-  const eyeBack = headHeight * 0.27;
-  const eyeCenter = new THREE.Vector3(
-    snoutTip.x - faceForward.x * eyeBack,
-    eyeY,
-    snoutTip.z - faceForward.z * eyeBack
-  );
-  const eyeRadius = THREE.MathUtils.clamp(headHeight * 0.064, 0.022, 0.029);
+  const eyeY = snoutTip.y + headHeight * 0.51;
+  const eyeRadius = THREE.MathUtils.clamp(headHeight * 0.062, 0.022, 0.028);
 
-  // 5. Snap each eye onto the actual skull surface on left (-1) & right (+1) sides
+  // 6. Measure exact front nose-bridge depth along face centerline at eyeY
+  let bridgeFront = -Infinity;
+  for (const { p } of headVerts) {
+    const relX = p.x - snoutTip.x;
+    const relZ = p.z - snoutTip.z;
+    const dl = relX * faceRight.x + relZ * faceRight.z;
+    const df = relX * faceForward.x + relZ * faceForward.z;
+    if (Math.abs(dl) < 0.05 && Math.abs(p.y - eyeY) < 0.03 && df > bridgeFront) {
+      bridgeFront = df;
+    }
+  }
+
+  // Orbital eye sockets sit ~5.5cm behind the nose bridge on the outer front-lateral corners under each ear
+  const targetDf = (bridgeFront > -50 ? bridgeFront : -0.09) - 0.055;
+  const eyeCenter = new THREE.Vector3(
+    snoutTip.x + faceForward.x * targetDf,
+    eyeY,
+    snoutTip.z + faceForward.z * targetDf
+  );
+
+  // 7. Snap each eye symmetrically onto the actual lateral orbital socket surface
   const snapSideEye = (side: -1 | 1): GlbEyePlacement => {
     const dir = new THREE.Vector3()
       .copy(faceForward)
-      .multiplyScalar(0.76)
-      .addScaledVector(faceRight, side * 0.65)
+      .multiplyScalar(0.62)
+      .addScaledVector(faceRight, side * 0.78)
       .normalize();
 
     let bestItem: { p: THREE.Vector3; n: THREE.Vector3 } | null = null;
@@ -183,9 +216,9 @@ export function detectGlbHeadAndEyes(normalizedRoot: THREE.Object3D): DetectedGl
       const dl = relX * faceRight.x + relZ * faceRight.z;
       const dy = item.p.y - eyeY;
 
-      // Stay tightly on front-lateral cheek/orbital ridge (excludes far-out ear tips: |dl| < 0.165)
-      if (df > -0.045 && df < 0.085 && Math.abs(dy) < 0.048 && dl * side > 0.045 && dl * side < 0.165) {
-        const score = relX * dir.x + relZ * dir.z - Math.abs(dy) * 0.35;
+      // Tightly anchored at the lateral orbital socket plane (never slides forward onto narrow nose bridge!)
+      if (df > -0.045 && df < 0.04 && Math.abs(dy) < 0.028 && dl * side > 0.095 && dl * side < 0.148) {
+        const score = dl * side * 0.78 + df * 0.42 - Math.abs(dy) * 0.65;
         if (score > bestScore) {
           bestScore = score;
           bestItem = item;
@@ -196,15 +229,14 @@ export function detectGlbHeadAndEyes(normalizedRoot: THREE.Object3D): DetectedGl
     if (!bestItem) {
       const fallbackPos = eyeCenter
         .clone()
-        .addScaledVector(faceRight, side * 0.115)
-        .addScaledVector(faceForward, 0.02);
+        .addScaledVector(faceRight, side * 0.125);
       return {
         pos: [fallbackPos.x, fallbackPos.y, fallbackPos.z],
-        normal: [dir.x, 0.06, dir.z],
+        normal: [dir.x, 0.04, dir.z],
       };
     }
 
-    // Average nearby surface normals so eye sits cleanly tangent to the face
+    // Average nearby surface normals so the eyeball sits flush inside the cheek contour
     const avgNormal = new THREE.Vector3();
     let nCount = 0;
     for (const item of headVerts) {
@@ -215,16 +247,14 @@ export function detectGlbHeadAndEyes(normalizedRoot: THREE.Object3D): DetectedGl
     }
     if (nCount > 0 && avgNormal.lengthSq() > 0.0001) {
       avgNormal.normalize();
-      // Ensure normal points generally outward in dir
       if (avgNormal.dot(dir) < 0.1) avgNormal.copy(dir);
     } else {
       avgNormal.copy(dir);
     }
 
-    // Blend mesh surface normal with natural forward-3/4 sheep gaze so irises face cleanly outward
-    const gaze = avgNormal.multiplyScalar(0.32).addScaledVector(dir, 0.68).normalize();
-    // Recess eyeball gently into the eye socket so it looks anatomically embedded, not bulging
-    const placed = bestItem.p.clone().addScaledVector(gaze, -eyeRadius * 0.14);
+    const gaze = avgNormal.multiplyScalar(0.48).addScaledVector(dir, 0.52).normalize();
+    // Tuck eyeball slightly into the socket so it sits organically flush without poking past cheek silhouette
+    const placed = bestItem.p.clone().addScaledVector(gaze, -eyeRadius * 0.24);
 
     return {
       pos: [placed.x, placed.y, placed.z],
