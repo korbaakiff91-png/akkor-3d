@@ -147,11 +147,14 @@ export function buildPedigreeTree(sheepId: string, maxDepth = 3): PedigreeReport
 export interface WeightStats {
   latest_weight_kg: number | null;
   latest_measured_at: string | null;
+  average_weight_kg: number | null; // Tüm tartımların ortalama ağırlığı
   previous_weight_kg: number | null;
   weight_delta_kg: number | null;
   weaning_90d_kg: number | null;
   overall_adg_grams: number | null; // Günlük Canlı Ağırlık Artışı (GCAA)
   recent_adg_grams: number | null;
+  monthly_gain_kg: number | null; // Aylık ortalama kilo alışı (30 gün)
+  recent_monthly_gain_kg: number | null; // Son 2 tartıma göre aylık kilo alışı (30 gün)
   record_count: number;
 }
 
@@ -165,11 +168,14 @@ export function computeWeightStats(
     return {
       latest_weight_kg: birthWeightKg || null,
       latest_measured_at: birthDate || null,
+      average_weight_kg: birthWeightKg ? Number(birthWeightKg.toFixed(1)) : null,
       previous_weight_kg: null,
       weight_delta_kg: null,
       weaning_90d_kg: null,
       overall_adg_grams: null,
       recent_adg_grams: null,
+      monthly_gain_kg: null,
+      recent_monthly_gain_kg: null,
       record_count: 0,
     };
   }
@@ -178,33 +184,80 @@ export function computeWeightStats(
   const prev = sorted.length >= 2 ? sorted[sorted.length - 2] : null;
   const weaning = sorted.find((r) => r.stage === 'weaning_90d') ?? null;
 
-  const birthTime = new Date(birthDate).getTime();
-  const latestTime = new Date(latest.measured_at).getTime();
-  const totalDays = Math.max(0, Math.round((latestTime - birthTime) / (1000 * 60 * 60 * 24)));
+  const avgWeight = Number(
+    (sorted.reduce((sum, r) => sum + r.weight_kg, 0) / sorted.length).toFixed(1)
+  );
 
-  const firstWeight =
-    sorted[0].stage === 'birth' ? sorted[0].weight_kg : birthWeightKg || sorted[0].weight_kg;
+  // Build deduplicated chronological points (keep latest measurement for any duplicate date)
+  const byDate = new Map<string, { measured_at: string; weight_kg: number; stage: string }>();
+  for (const r of sorted) {
+    byDate.set(r.measured_at, r);
+  }
+  const uniquePts = Array.from(byDate.values()).sort((a, b) =>
+    a.measured_at.localeCompare(b.measured_at)
+  );
 
-  const overall_adg_grams =
-    totalDays > 0 ? Math.round(((latest.weight_kg - firstWeight) * 1000) / totalDays) : null;
-
-  let recent_adg_grams: number | null = null;
-  if (prev) {
-    const prevTime = new Date(prev.measured_at).getTime();
-    const diffDays = Math.round((latestTime - prevTime) / (1000 * 60 * 60 * 24));
-    if (diffDays > 0) {
-      recent_adg_grams = Math.round(((latest.weight_kg - prev.weight_kg) * 1000) / diffDays);
+  // If multiple non-birth weighings exist and the birth point was a synthetic default right next to an adult weighing,
+  // base the growth span on actual weighings so the monthly rate stays realistic.
+  const nonBirthPts = uniquePts.filter((p) => p.stage !== 'birth');
+  let baseline = uniquePts[0];
+  if (nonBirthPts.length >= 2 && uniquePts[0].stage === 'birth') {
+    const birthToFirstDays = Math.round(
+      (new Date(nonBirthPts[0].measured_at).getTime() - new Date(uniquePts[0].measured_at).getTime()) /
+        (1000 * 60 * 60 * 24)
+    );
+    const jumpKg = nonBirthPts[0].weight_kg - uniquePts[0].weight_kg;
+    if (birthToFirstDays < 15 && jumpKg > 25) {
+      baseline = nonBirthPts[0];
     }
   }
+
+  const latestTime = new Date(latest.measured_at).getTime();
+  let overall_adg_grams: number | null = null;
+
+  if (uniquePts.length >= 2) {
+    const baseTime = new Date(baseline.measured_at).getTime();
+    const spanDays = Math.round((latestTime - baseTime) / (1000 * 60 * 60 * 24));
+    if (spanDays > 0) {
+      overall_adg_grams = Math.round(((latest.weight_kg - baseline.weight_kg) * 1000) / spanDays);
+    }
+  } else if (birthDate && birthWeightKg > 0) {
+    const birthTime = new Date(birthDate).getTime();
+    const totalDays = Math.round((latestTime - birthTime) / (1000 * 60 * 60 * 24));
+    if (totalDays > 0) {
+      overall_adg_grams = Math.round(((latest.weight_kg - birthWeightKg) * 1000) / totalDays);
+    }
+  }
+
+  let recent_adg_grams: number | null = null;
+  if (uniquePts.length >= 2) {
+    const lastPt = uniquePts[uniquePts.length - 1];
+    const prevPt = uniquePts[uniquePts.length - 2];
+    const diffDays = Math.round(
+      (new Date(lastPt.measured_at).getTime() - new Date(prevPt.measured_at).getTime()) /
+        (1000 * 60 * 60 * 24)
+    );
+    if (diffDays > 0) {
+      recent_adg_grams = Math.round(((lastPt.weight_kg - prevPt.weight_kg) * 1000) / diffDays);
+    }
+  }
+
+  const monthly_gain_kg =
+    overall_adg_grams !== null ? Number(((overall_adg_grams * 30) / 1000).toFixed(2)) : null;
+  const recent_monthly_gain_kg =
+    recent_adg_grams !== null ? Number(((recent_adg_grams * 30) / 1000).toFixed(2)) : null;
 
   return {
     latest_weight_kg: latest.weight_kg,
     latest_measured_at: latest.measured_at,
+    average_weight_kg: avgWeight,
     previous_weight_kg: prev ? prev.weight_kg : null,
     weight_delta_kg: prev ? Number((latest.weight_kg - prev.weight_kg).toFixed(2)) : null,
     weaning_90d_kg: weaning ? weaning.weight_kg : null,
     overall_adg_grams,
     recent_adg_grams,
+    monthly_gain_kg,
+    recent_monthly_gain_kg,
     record_count: sorted.length,
   };
 }

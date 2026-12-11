@@ -93,11 +93,14 @@ export interface ModelJob {
 export interface WeightStats {
   latest_weight_kg: number | null;
   latest_measured_at: string | null;
+  average_weight_kg: number | null;
   previous_weight_kg: number | null;
   weight_delta_kg: number | null;
   weaning_90d_kg: number | null;
   overall_adg_grams: number | null;
   recent_adg_grams: number | null;
+  monthly_gain_kg: number | null;
+  recent_monthly_gain_kg: number | null;
   record_count: number;
 }
 
@@ -132,6 +135,7 @@ export interface Sheep {
   birth_date: string;
   birth_type: 'single' | 'twin' | 'triplet' | 'quad';
   birth_weight_kg: number;
+  target_weight_kg?: number | null;
   bcs_score: number;
   coat_color_hex: string;
   face_color_hex: string;

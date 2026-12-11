@@ -282,11 +282,11 @@ settingsRouter.post('/restore', (req, res) => {
 
       const insSheep = db.prepare(`
         INSERT INTO sheep (
-          id, ear_tag, name, breed, gender, birth_date, birth_type, birth_weight_kg,
+          id, ear_tag, name, breed, gender, birth_date, birth_type, birth_weight_kg, target_weight_kg,
           bcs_score, coat_color_hex, face_color_hex, tail_type, has_horns, status,
           flock_group, mother_id, father_id, external_mother_info, external_father_info,
-          active_model_type, model_glb_path, model_snapshot_path, notes, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          active_model_type, model_glb_path, model_snapshot_path, is_pregnant, mating_date, expected_birth_date, notes, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
       for (const s of body.sheep) {
         insSheep.run(
@@ -298,6 +298,7 @@ settingsRouter.post('/restore', (req, res) => {
           String(s.birth_date || ''),
           String(s.birth_type || 'single'),
           Number(s.birth_weight_kg) || 4.2,
+          s.target_weight_kg !== undefined && s.target_weight_kg !== null ? Number(s.target_weight_kg) : null,
           Number(s.bcs_score) || 3.2,
           String(s.coat_color_hex || '#f3efe6'),
           String(s.face_color_hex || '#2d2926'),
@@ -312,6 +313,9 @@ settingsRouter.post('/restore', (req, res) => {
           'parametric',
           null,
           null,
+          s.is_pregnant ? 1 : 0,
+          s.mating_date ? String(s.mating_date) : null,
+          s.expected_birth_date ? String(s.expected_birth_date) : null,
           String(s.notes || ''),
           String(s.created_at || new Date().toISOString()),
           String(s.updated_at || new Date().toISOString())

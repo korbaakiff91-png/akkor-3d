@@ -184,6 +184,9 @@ export function getDb(): DatabaseSync {
   if (!sheepCols.some((c) => c.name === 'expected_birth_date')) {
     db.exec('ALTER TABLE sheep ADD COLUMN expected_birth_date TEXT;');
   }
+  if (!sheepCols.some((c) => c.name === 'target_weight_kg')) {
+    db.exec('ALTER TABLE sheep ADD COLUMN target_weight_kg REAL DEFAULT NULL;');
+  }
 
   const vacCols = db.prepare('PRAGMA table_info(vaccination_records)').all() as Array<{ name: string }>;
   if (!vacCols.some((c) => c.name === 'reminder_days_before')) {

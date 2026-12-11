@@ -19,6 +19,7 @@ interface SheepRow {
   birth_date: string;
   birth_type: string;
   birth_weight_kg: number;
+  target_weight_kg?: number | null;
   bcs_score: number;
   coat_color_hex: string;
   face_color_hex: string;
@@ -96,6 +97,10 @@ function enrichSheepRow(row: SheepRow) {
     is_pregnant: Boolean(row.is_pregnant),
     mating_date: row.mating_date ?? null,
     expected_birth_date: row.expected_birth_date ?? null,
+    target_weight_kg:
+      row.target_weight_kg !== undefined && row.target_weight_kg !== null
+        ? Number(row.target_weight_kg)
+        : null,
     external_mother_info: row.external_mother_info ? JSON.parse(row.external_mother_info) : null,
     external_father_info: row.external_father_info ? JSON.parse(row.external_father_info) : null,
     glb_eyes_config: row.glb_eyes_json ? JSON.parse(row.glb_eyes_json) : null,
@@ -227,15 +232,19 @@ sheepRouter.post('/', (req, res) => {
     const gender = b.gender === 'male' ? 'male' : 'female';
     const birthDate = String(b.birth_date || now.slice(0, 10));
     const birthWeight = Number(b.birth_weight_kg) || 4.2;
+    const targetWeight =
+      b.target_weight_kg !== undefined && b.target_weight_kg !== null && b.target_weight_kg !== ''
+        ? Number(b.target_weight_kg)
+        : null;
     const currentWeight = b.current_weight_kg ? Number(b.current_weight_kg) : null;
 
     db.prepare(`
       INSERT INTO sheep (
-        id, ear_tag, name, breed, gender, birth_date, birth_type, birth_weight_kg,
+        id, ear_tag, name, breed, gender, birth_date, birth_type, birth_weight_kg, target_weight_kg,
         bcs_score, coat_color_hex, face_color_hex, tail_type, has_horns, status,
         flock_group, mother_id, father_id, external_mother_info, external_father_info,
         active_model_type, is_pregnant, mating_date, expected_birth_date, notes, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'parametric', ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'parametric', ?, ?, ?, ?, ?, ?)
     `).run(
       id,
       earTag,
@@ -245,6 +254,7 @@ sheepRouter.post('/', (req, res) => {
       birthDate,
       String(b.birth_type || 'single'),
       birthWeight,
+      targetWeight && Number.isFinite(targetWeight) && targetWeight > 0 ? targetWeight : null,
       Number(b.bcs_score) || 3.2,
       String(b.coat_color_hex || '#f3efe6'),
       String(b.face_color_hex || '#2d2926'),
@@ -321,6 +331,7 @@ sheepRouter.put('/:id', (req, res) => {
         birth_date = ?,
         birth_type = ?,
         birth_weight_kg = ?,
+        target_weight_kg = ?,
         bcs_score = ?,
         coat_color_hex = ?,
         face_color_hex = ?,
@@ -348,6 +359,11 @@ sheepRouter.put('/:id', (req, res) => {
       b.birth_date !== undefined ? String(b.birth_date) : existing.birth_date,
       b.birth_type !== undefined ? String(b.birth_type) : existing.birth_type,
       b.birth_weight_kg !== undefined ? Number(b.birth_weight_kg) : existing.birth_weight_kg,
+      b.target_weight_kg !== undefined
+        ? b.target_weight_kg !== null && b.target_weight_kg !== '' && Number(b.target_weight_kg) > 0
+          ? Number(b.target_weight_kg)
+          : null
+        : (existing.target_weight_kg ?? null),
       b.bcs_score !== undefined ? Number(b.bcs_score) : existing.bcs_score,
       b.coat_color_hex !== undefined ? String(b.coat_color_hex) : existing.coat_color_hex,
       b.face_color_hex !== undefined ? String(b.face_color_hex) : existing.face_color_hex,

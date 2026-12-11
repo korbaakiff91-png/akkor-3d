@@ -296,6 +296,69 @@ describe('AKKOR 3D Full-Stack API Integration Tests', () => {
     assert.equal(bodyMissed.ok, true);
     assert.equal(bodyMissed.outcome, 'missed');
   });
+
+  it('persists target_weight_kg and dynamically recalculates average weight & monthly weight gain on each weighing', async () => {
+    // Create a young Polatlı Merinosu lamb with initial birth weight
+    const createRes = await fetch(`${baseUrl}/api/sheep`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ear_tag: 'TR-06-2026999',
+        name: 'Hedef Test Kuzusu',
+        breed: 'Polatlı Merinosu',
+        gender: 'male',
+        birth_date: '2026-01-01',
+        birth_weight_kg: 5,
+        target_weight_kg: 80,
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const created = (await createRes.json()) as { id: string; target_weight_kg: number | null };
+    assert.equal(created.target_weight_kg, 80);
+
+    // Add weighing 1 after 30 days: 14 kg (+9.0 kg/month)
+    await fetch(`${baseUrl}/api/sheep/${created.id}/weights`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ measured_at: '2026-01-31', weight_kg: 14, stage: 'routine' }),
+    });
+    const after1 = (await fetch(`${baseUrl}/api/sheep/${created.id}`).then((r) => r.json())) as {
+      weight_stats: {
+        average_weight_kg: number;
+        monthly_gain_kg: number;
+        recent_monthly_gain_kg: number;
+      };
+    };
+    assert.equal(after1.weight_stats.average_weight_kg, 9.5);
+    assert.equal(after1.weight_stats.monthly_gain_kg, 9);
+
+    // Add weighing 2 after another 30 days: 20 kg (overall: +15 kg / 2 mo = 7.5 kg/mo, recent: +6 kg/mo)
+    await fetch(`${baseUrl}/api/sheep/${created.id}/weights`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ measured_at: '2026-03-02', weight_kg: 20, stage: 'routine' }),
+    });
+    const after2 = (await fetch(`${baseUrl}/api/sheep/${created.id}`).then((r) => r.json())) as {
+      weight_stats: {
+        average_weight_kg: number;
+        monthly_gain_kg: number;
+        recent_monthly_gain_kg: number;
+      };
+    };
+    assert.equal(after2.weight_stats.average_weight_kg, 13);
+    assert.equal(after2.weight_stats.monthly_gain_kg, 7.5);
+    assert.equal(after2.weight_stats.recent_monthly_gain_kg, 6);
+
+    // Update target_weight_kg via PUT
+    const putRes = await fetch(`${baseUrl}/api/sheep/${created.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ target_weight_kg: 95 }),
+    });
+    assert.equal(putRes.status, 200);
+    const updated = (await putRes.json()) as { target_weight_kg: number | null };
+    assert.equal(updated.target_weight_kg, 95);
+  });
 });
 
 describe('AKKOR 3D User Accounts & First-Run Setup Tests', () => {
