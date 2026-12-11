@@ -1,0 +1,30 @@
+{
+  "name": "AKKOR 3D — Koyun Takip & Profesyonel Pedigri Sistemi",
+  "short_name": "AKKOR 3D",
+  "description": "3 Boyutlu Koyun Takip, Fotoğraftan Otomatik 3D Model, Aşı/Kilo Takibi ve Resmi Pedigri PDF Sistemi",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#020617",
+  "theme_color": "#064e3b",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: akkor-3d
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: AKKOR_DATA_DIR
+        value: /data
+      - key: AKKOR_ACCESS_PIN
+        sync: false
+    disk:
+      name: akkor-data
+      mountPath: /data
+      sizeGB: 2

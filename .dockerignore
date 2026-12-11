@@ -1,0 +1,9 @@
+node_modules
+dist
+data
+*.exe
+*.lnk
+*.vbs
+*.bat
+.git
+.env

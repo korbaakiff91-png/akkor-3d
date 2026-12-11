@@ -1,0 +1,201 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { after, before, describe, it } from 'node:test';
+import { Jimp } from 'jimp';
+import { resetDbForTests } from '../db/database.js';
+import { createApp } from '../index.js';
+
+describe('AKKOR 3D Full-Stack API Integration Tests', () => {
+  let tmpDir: string;
+  let server: ReturnType<ReturnType<typeof createApp>['listen']>;
+  let baseUrl: string;
+
+  before(async () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'akkor-test-'));
+    process.env.AKKOR_DATA_DIR = tmpDir;
+    resetDbForTests();
+
+    const app = createApp({ seedDemo: true });
+    await new Promise<void>((resolve) => {
+      server = app.listen(0, '127.0.0.1', () => {
+        const addr = server.address() as AddressInfo;
+        baseUrl = `http://127.0.0.1:${addr.port}`;
+        resolve();
+      });
+    });
+  });
+
+  after(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    resetDbForTests();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('seeds a 3-generation demo flock and exposes flock KPIs', async () => {
+    const res = await fetch(`${baseUrl}/api/sheep`);
+    assert.equal(res.status, 200);
+    const data = (await res.json()) as {
+      items: Array<{ id: string; ear_tag: string; name: string }>;
+      stats: { total_animals: number; overdue_alerts: number; upcoming_alerts: number };
+    };
+    assert.equal(data.items.length, 9);
+    assert.equal(data.stats.total_animals, 9);
+    assert.ok(data.stats.overdue_alerts >= 1);
+    assert.ok(data.stats.upcoming_alerts >= 1);
+  });
+
+  it('resolves a full 3-generation pedigree tree for Akkor Alparslan', async () => {
+    const res = await fetch(`${baseUrl}/api/sheep/shp-g1-hero/pedigree?depth=3`);
+    assert.equal(res.status, 200);
+    const ped = (await res.json()) as {
+      generations_found: number;
+      inbreeding_warning: boolean;
+      root: {
+        name: string;
+        father?: { name: string; father?: { name: string; father?: { name: string } } };
+        mother?: { name: string; mother?: { name: string } };
+      };
+    };
+    assert.equal(ped.root.name, 'Akkor Alparslan');
+    assert.equal(ped.root.father?.name, 'Akkor Poyraz');
+    assert.equal(ped.root.father?.father?.name, 'Bozkurt');
+    assert.equal(ped.root.mother?.name, 'Sultan');
+    assert.equal(ped.root.mother?.mother?.name, 'Duru');
+    assert.equal(ped.generations_found, 3);
+    assert.equal(ped.inbreeding_warning, false);
+  });
+
+  it('creates a sheep, records weights, computes ADG (GCAA), and handles vaccines', async () => {
+    const createRes = await fetch(`${baseUrl}/api/sheep`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ear_tag: 'TR-42-TEST999',
+        name: 'Test Kuzu',
+        breed: 'Akkaraman',
+        gender: 'male',
+        birth_date: '2026-01-01',
+        birth_type: 'twin',
+        birth_weight_kg: 4.5,
+        father_id: 'shp-g2-sire',
+        mother_id: 'shp-g2-dam',
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const created = (await createRes.json()) as { id: string; ear_tag: string };
+    assert.equal(created.ear_tag, 'TR-42-TEST999');
+
+    // Add 90-day weight
+    const wRes = await fetch(`${baseUrl}/api/sheep/${created.id}/weights`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        measured_at: '2026-04-01',
+        weight_kg: 36.0,
+        stage: 'weaning_90d',
+        notes: '90. gün tartım',
+      }),
+    });
+    assert.equal(wRes.status, 201);
+
+    // Add overdue vaccine
+    const vRes = await fetch(`${baseUrl}/api/sheep/${created.id}/vaccines`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        vaccine_name: 'Enterotoksemi',
+        category: 'mandatory',
+        administered_at: '2025-05-01',
+        next_due_at: '2025-11-01',
+        dose: '2 ml SC',
+      }),
+    });
+    assert.equal(vRes.status, 201);
+
+    const detailRes = await fetch(`${baseUrl}/api/sheep/${created.id}`);
+    const detail = (await detailRes.json()) as {
+      weight_stats: { latest_weight_kg: number; weaning_90d_kg: number; overall_adg_grams: number };
+      vaccine_summary: { alert_level: string; overdue_count: number };
+    };
+    assert.equal(detail.weight_stats.latest_weight_kg, 36.0);
+    assert.equal(detail.weight_stats.weaning_90d_kg, 36.0);
+    assert.equal(detail.weight_stats.overall_adg_grams, 350); // (36 - 4.5) * 1000 / 90 = 350 g/day
+    assert.equal(detail.vaccine_summary.alert_level, 'overdue');
+    assert.equal(detail.vaccine_summary.overdue_count, 1);
+  });
+
+  it('uploads a sheep photo, extracts coat/face colors, and completes automatic 3D job', async () => {
+    // Generate a small real PNG image with warm wool cream center + dark edges
+    const img = new Jimp({ width: 64, height: 64, color: 0xf4efe0ff });
+    for (let y = 14; y < 24; y++) {
+      for (let x = 14; x < 26; x++) {
+        img.setPixelColor(0x2d241fff, x, y);
+      }
+    }
+    const pngBuf = await img.getBuffer('image/png');
+
+    const form = new FormData();
+    form.append('photos', new Blob([new Uint8Array(pngBuf)], { type: 'image/png' }), 'koyun-test.png');
+    form.append('angles', JSON.stringify(['profile']));
+    form.append('auto_generate_3d', 'true');
+
+    const res = await fetch(`${baseUrl}/api/sheep/shp-g1-hero/photos`, {
+      method: 'POST',
+      body: form,
+    });
+    assert.equal(res.status, 201);
+    const data = (await res.json()) as {
+      photos: Array<{ file_path: string }>;
+      model_job: { status: string; progress: number; provider: string };
+      color_analysis: { coat_color_hex: string; face_color_hex: string };
+    };
+    assert.equal(data.photos.length, 1);
+    assert.equal(data.model_job.status, 'succeeded');
+    assert.equal(data.model_job.progress, 100);
+    assert.match(data.color_analysis.coat_color_hex, /^#[0-9a-f]{6}$/i);
+    assert.match(data.color_analysis.face_color_hex, /^#[0-9a-f]{6}$/i);
+  });
+
+  it('generates a valid professional A4 Landscape Pedigree PDF with Turkish text & QR code', async () => {
+    const res = await fetch(`${baseUrl}/api/sheep/shp-g1-hero/pedigree.pdf`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('content-type'), 'application/pdf');
+    const arrayBuf = await res.arrayBuffer();
+    const buf = Buffer.from(arrayBuf);
+    assert.equal(buf.subarray(0, 5).toString('ascii'), '%PDF-');
+    assert.ok(buf.length > 15000, `Expected substantial PDF (>15KB), got ${buf.length} bytes`);
+  });
+
+  it('supports Cloud auth status and portable JSON backup/restore', async () => {
+    const authRes = await fetch(`${baseUrl}/api/auth/status`);
+    assert.equal(authRes.status, 200);
+    const auth = (await authRes.json()) as { pin_required: boolean; authenticated: boolean };
+    assert.equal(auth.pin_required, false);
+    assert.equal(auth.authenticated, true);
+
+    const backupRes = await fetch(`${baseUrl}/api/settings/backup`);
+    assert.equal(backupRes.status, 200);
+    const backup = (await backupRes.json()) as {
+      format: string;
+      sheep: Array<Record<string, unknown>>;
+      photos: Array<{ file_base64: string | null }>;
+    };
+    assert.equal(backup.format, 'akkor-3d-backup-v1');
+    assert.ok(backup.sheep.length >= 9);
+    assert.ok(backup.photos.length >= 1);
+    assert.ok(typeof backup.photos[0].file_base64 === 'string' && backup.photos[0].file_base64.length > 10);
+
+    const restoreRes = await fetch(`${baseUrl}/api/settings/restore`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(backup),
+    });
+    assert.equal(restoreRes.status, 200);
+    const restored = (await restoreRes.json()) as { restored: boolean; sheep_count: number };
+    assert.equal(restored.restored, true);
+    assert.equal(restored.sheep_count, backup.sheep.length);
+  });
+});
