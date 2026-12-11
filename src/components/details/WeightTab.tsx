@@ -9,10 +9,11 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Plus, Scale, Trash2, TrendingUp } from 'lucide-react';
+import { Info, Plus, Scale, Trash2, TrendingUp } from 'lucide-react';
 import { api } from '../../api/client';
 import type { Sheep } from '../../types/sheep';
 import { getBreedProfile, WEIGHT_STAGE_LABELS } from '../../utils/breeds';
+import { formatDailyWeightGain } from '../../utils/formatters';
 
 interface WeightTabProps {
   sheep: Sheep;
@@ -33,6 +34,7 @@ export function WeightTab({ sheep, onUpdated }: WeightTabProps) {
       : breedProfile.targetAdultWeightFemale;
 
   const stats = sheep.weight_stats;
+  const dailyGain = formatDailyWeightGain(stats.overall_adg_grams);
 
   const chartData = sheep.weights.map((w) => ({
     date: w.measured_at.slice(2),
@@ -93,14 +95,24 @@ export function WeightTab({ sheep, onUpdated }: WeightTabProps) {
             {stats.weaning_90d_kg ? `${stats.weaning_90d_kg.toFixed(1)} kg` : '-'}
           </div>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-2.5">
-          <div className="text-[10px] text-slate-400">GCAA (g/gün)</div>
-          <div className="mt-0.5 flex items-center gap-1 text-base font-bold text-white">
-            <TrendingUp className="h-3.5 w-3.5 text-emerald-400" />
-            {stats.overall_adg_grams ?? '-'}
+        <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-2.5" title={dailyGain.explanation}>
+          <div className="text-[10px] text-slate-400">Günlük Kilo Artışı</div>
+          <div className="mt-0.5 flex items-baseline gap-1 text-base font-bold text-white">
+            <TrendingUp className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+            <span>{dailyGain.kpiValue}</span>
+            {dailyGain.kpiValue !== '-' && (
+              <span className="text-[10px] font-medium text-slate-400">{dailyGain.kpiUnit}</span>
+            )}
           </div>
         </div>
       </div>
+
+      {dailyGain.isUnusual && (
+        <div className="flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-950/20 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+          <span>{dailyGain.explanation}</span>
+        </div>
+      )}
 
       {/* Recharts Growth Chart */}
       <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">

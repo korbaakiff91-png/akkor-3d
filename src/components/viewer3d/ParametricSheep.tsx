@@ -343,25 +343,25 @@ export function ParametricSheep({
               color={coatHex}
               map={woolTex.map}
               bumpMap={woolTex.bumpMap}
-              bumpScale={0.058}
+              bumpScale={0.072}
               roughnessMap={woolTex.roughnessMap}
-              roughness={0.94}
+              roughness={0.92}
               metalness={0.0}
               wireframe={wireframe}
             />
           </mesh>
 
-          {/* Outer translucent micro-wool fuzz shell for realistic soft fleece edge */}
+          {/* Subtle crisp micro-wool edge rim (kept tight so silhouette stays razor-sharp) */}
           {!wireframe && (
-            <mesh geometry={geometries.bodyFuzz} scale={[1.028, 1.028, 1.024]}>
+            <mesh geometry={geometries.bodyFuzz} scale={[1.014, 1.014, 1.012]}>
               <meshStandardMaterial
                 color={sheenHex}
                 map={woolTex.map}
                 alphaMap={woolTex.fuzzAlphaMap}
                 transparent
-                opacity={0.46}
+                opacity={0.22}
                 depthWrite={false}
-                roughness={0.96}
+                roughness={0.95}
                 side={THREE.FrontSide}
               />
             </mesh>
@@ -418,8 +418,8 @@ export function ParametricSheep({
                 color={faceHex}
                 map={faceTex.map}
                 bumpMap={faceTex.bumpMap}
-                bumpScale={0.018}
-                roughness={0.78}
+                bumpScale={0.025}
+                roughness={0.74}
                 wireframe={wireframe}
               />
             </mesh>

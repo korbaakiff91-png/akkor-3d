@@ -34,6 +34,9 @@ interface SheepRow {
   model_glb_path: string | null;
   model_snapshot_path: string | null;
   glb_eyes_json?: string | null;
+  is_pregnant?: number;
+  mating_date?: string | null;
+  expected_birth_date?: string | null;
   notes: string;
   created_at: string;
   updated_at: string;
@@ -64,6 +67,8 @@ function enrichSheepRow(row: SheepRow) {
     veterinarian: string;
     status: string;
     notes: string;
+    reminder_days_before?: number;
+    reminder_note?: string;
   }>;
 
   const photos = db
@@ -87,6 +92,9 @@ function enrichSheepRow(row: SheepRow) {
   return {
     ...row,
     has_horns: Boolean(row.has_horns),
+    is_pregnant: Boolean(row.is_pregnant),
+    mating_date: row.mating_date ?? null,
+    expected_birth_date: row.expected_birth_date ?? null,
     external_mother_info: row.external_mother_info ? JSON.parse(row.external_mother_info) : null,
     external_father_info: row.external_father_info ? JSON.parse(row.external_father_info) : null,
     glb_eyes_config: row.glb_eyes_json ? JSON.parse(row.glb_eyes_json) : null,
@@ -225,8 +233,8 @@ sheepRouter.post('/', (req, res) => {
         id, ear_tag, name, breed, gender, birth_date, birth_type, birth_weight_kg,
         bcs_score, coat_color_hex, face_color_hex, tail_type, has_horns, status,
         flock_group, mother_id, father_id, external_mother_info, external_father_info,
-        active_model_type, notes, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'parametric', ?, ?, ?)
+        active_model_type, is_pregnant, mating_date, expected_birth_date, notes, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'parametric', ?, ?, ?, ?, ?, ?)
     `).run(
       id,
       earTag,
@@ -247,6 +255,9 @@ sheepRouter.post('/', (req, res) => {
       b.father_id ? String(b.father_id) : null,
       b.external_mother_info ? JSON.stringify(b.external_mother_info) : null,
       b.external_father_info ? JSON.stringify(b.external_father_info) : null,
+      gender === 'female' && b.is_pregnant ? 1 : 0,
+      gender === 'female' && b.mating_date ? String(b.mating_date) : null,
+      gender === 'female' && b.expected_birth_date ? String(b.expected_birth_date) : null,
       String(b.notes || ''),
       now,
       now
@@ -322,6 +333,9 @@ sheepRouter.put('/:id', (req, res) => {
         external_father_info = ?,
         active_model_type = ?,
         glb_eyes_json = ?,
+        is_pregnant = ?,
+        mating_date = ?,
+        expected_birth_date = ?,
         notes = ?,
         updated_at = ?
       WHERE id = ?
@@ -358,6 +372,17 @@ sheepRouter.put('/:id', (req, res) => {
           ? JSON.stringify(b.glb_eyes_config)
           : null
         : (existing.glb_eyes_json ?? null),
+      b.is_pregnant !== undefined ? (b.is_pregnant ? 1 : 0) : (existing.is_pregnant ?? 0),
+      b.mating_date !== undefined
+        ? b.mating_date
+          ? String(b.mating_date)
+          : null
+        : (existing.mating_date ?? null),
+      b.expected_birth_date !== undefined
+        ? b.expected_birth_date
+          ? String(b.expected_birth_date)
+          : null
+        : (existing.expected_birth_date ?? null),
       b.notes !== undefined ? String(b.notes) : existing.notes,
       now,
       req.params.id

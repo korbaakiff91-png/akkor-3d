@@ -46,6 +46,8 @@ export interface VaccinationRecord {
   veterinarian: string;
   status: 'completed' | 'scheduled';
   notes: string;
+  reminder_days_before?: number;
+  reminder_note?: string;
 }
 
 export interface SheepPhoto {
@@ -118,6 +120,9 @@ export interface Sheep {
   face_color_hex: string;
   tail_type: 'fat' | 'thin';
   has_horns: boolean;
+  is_pregnant?: boolean;
+  mating_date?: string | null;
+  expected_birth_date?: string | null;
   status: 'active' | 'sold' | 'deceased';
   flock_group: string;
   mother_id: string | null;

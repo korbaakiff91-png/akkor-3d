@@ -157,6 +157,23 @@ export function getDb(): DatabaseSync {
   if (!sheepCols.some((c) => c.name === 'glb_eyes_json')) {
     db.exec('ALTER TABLE sheep ADD COLUMN glb_eyes_json TEXT;');
   }
+  if (!sheepCols.some((c) => c.name === 'is_pregnant')) {
+    db.exec('ALTER TABLE sheep ADD COLUMN is_pregnant INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!sheepCols.some((c) => c.name === 'mating_date')) {
+    db.exec('ALTER TABLE sheep ADD COLUMN mating_date TEXT;');
+  }
+  if (!sheepCols.some((c) => c.name === 'expected_birth_date')) {
+    db.exec('ALTER TABLE sheep ADD COLUMN expected_birth_date TEXT;');
+  }
+
+  const vacCols = db.prepare('PRAGMA table_info(vaccination_records)').all() as Array<{ name: string }>;
+  if (!vacCols.some((c) => c.name === 'reminder_days_before')) {
+    db.exec('ALTER TABLE vaccination_records ADD COLUMN reminder_days_before INTEGER NOT NULL DEFAULT 7;');
+  }
+  if (!vacCols.some((c) => c.name === 'reminder_note')) {
+    db.exec("ALTER TABLE vaccination_records ADD COLUMN reminder_note TEXT NOT NULL DEFAULT '';");
+  }
 
   const defaultSettings: Record<string, string> = {
     farm_name: 'AKKOR Damızlık Koyunculuk İşletmesi',

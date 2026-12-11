@@ -266,16 +266,14 @@ export function PhotoTo3DModal({
         {/* Body */}
         <div className="max-h-[70vh] overflow-y-auto p-5 space-y-4">
           {selectedProvider === 'huggingface' && !settings?.has_hf_token && (
-            <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2.5 text-[11px] leading-relaxed text-emerald-100">
-              <strong>Otomatik 3D Göz + Yün Dokusu Aktif:</strong> Fotoğraftan üretilen ücretsiz 3D
-              modelin yüzüne <strong>gerçekçi, yatay gözbebekli ve göz kırpan 3D koyun gözleri</strong>{' '}
-              otomatik olarak yerleştirilir (isterseniz sahneden <em>Konumlandır</em> ile ince ayar da
-              yapabilirsiniz). Fotoğraftaki birebir 2048px renk boyaması için opsiyonel olarak Ayarlar’a{' '}
+            <div className="rounded-xl border border-slate-700/80 bg-slate-950/70 px-3.5 py-2.5 text-[11px] leading-relaxed text-slate-300">
+              <strong>Bilgi:</strong> Anahtarsız ücretsiz 3D motor hızlı 3D şekil üretir. Fotoğraftaki
+              birebir 2048px renkli doku için opsiyonel olarak Ayarlar’dan ücretsiz{' '}
               <a
                 href="https://huggingface.co/settings/tokens"
                 target="_blank"
                 rel="noreferrer"
-                className="font-bold text-emerald-200 underline"
+                className="font-semibold text-emerald-300 underline"
               >
                 HuggingFace Token (hf_...)
               </a>{' '}
@@ -284,7 +282,7 @@ export function PhotoTo3DModal({
                 href="https://platform.tripo3d.ai/api-keys"
                 target="_blank"
                 rel="noreferrer"
-                className="font-bold text-emerald-200 underline"
+                className="font-semibold text-emerald-300 underline"
               >
                 Tripo3D Anahtarı (tsk_...)
               </a>{' '}

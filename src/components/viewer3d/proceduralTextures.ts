@@ -27,7 +27,7 @@ let sharedWoolBundle: WoolTextureBundle | null = null;
 export function getWoolTextures(): WoolTextureBundle {
   if (sharedWoolBundle) return sharedWoolBundle;
 
-  const size = 256;
+  const size = 512;
   const albedoCanvas = document.createElement('canvas');
   const bumpCanvas = document.createElement('canvas');
   const roughCanvas = document.createElement('canvas');
@@ -52,13 +52,13 @@ export function getWoolTextures(): WoolTextureBundle {
 
   const rand = seededRandom(4219);
 
-  // Layer 1: Organic wool tufts tiled seamlessly across edges
-  for (let i = 0; i < 340; i++) {
+  // Layer 1: High-definition organic wool tufts tiled seamlessly across edges
+  for (let i = 0; i < 620; i++) {
     const x = rand() * size;
     const y = rand() * size;
-    const radius = 6 + rand() * 11;
-    const shadeVal = Math.round(185 + rand() * 68);
-    const bumpVal = Math.round(95 + rand() * 130);
+    const radius = 10 + rand() * 19;
+    const shadeVal = Math.round(182 + rand() * 72);
+    const bumpVal = Math.round(90 + rand() * 155);
 
     for (const ox of [-size, 0, size]) {
       for (const oy of [-size, 0, size]) {
@@ -92,17 +92,17 @@ export function getWoolTextures(): WoolTextureBundle {
     }
   }
 
-  // Layer 2: Fine curled wool locks & outer fuzz strands
-  for (let i = 0; i < 850; i++) {
+  // Layer 2: Crisp fine curled wool locks & micro-ridge contrast
+  for (let i = 0; i < 1650; i++) {
     const x = rand() * size;
     const y = rand() * size;
-    const r = 2.2 + rand() * 4.5;
+    const r = 3.5 + rand() * 7.5;
     const startA = rand() * Math.PI * 2;
     const spanA = Math.PI * (0.8 + rand() * 0.9);
     const isBright = rand() > 0.35;
 
-    aCtx.strokeStyle = isBright ? 'rgba(255,255,252,0.55)' : 'rgba(215,212,205,0.45)';
-    aCtx.lineWidth = 1.2 + rand() * 1.4;
+    aCtx.strokeStyle = isBright ? 'rgba(255,255,252,0.65)' : 'rgba(182,178,168,0.52)';
+    aCtx.lineWidth = 1.6 + rand() * 1.8;
     aCtx.beginPath();
     aCtx.arc(x, y, r, startA, startA + spanA);
     aCtx.stroke();
@@ -132,7 +132,8 @@ export function getWoolTextures(): WoolTextureBundle {
     const tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(2.8, 2.8);
+    tex.repeat.set(3.2, 3.2);
+    tex.anisotropy = 8;
     if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
     tex.needsUpdate = true;
     return tex;
@@ -206,7 +207,7 @@ let sharedFaceSkinTex: { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture 
 export function getFaceSkinTextures() {
   if (sharedFaceSkinTex) return sharedFaceSkinTex;
 
-  const size = 256;
+  const size = 512;
   const aCanvas = document.createElement('canvas');
   const bCanvas = document.createElement('canvas');
   aCanvas.width = bCanvas.width = size;
@@ -215,24 +216,24 @@ export function getFaceSkinTextures() {
   const aCtx = aCanvas.getContext('2d')!;
   const bCtx = bCanvas.getContext('2d')!;
 
-  aCtx.fillStyle = '#eaeaea';
+  aCtx.fillStyle = '#ececec';
   aCtx.fillRect(0, 0, size, size);
   bCtx.fillStyle = '#808080';
   bCtx.fillRect(0, 0, size, size);
 
   const rand = seededRandom(8842);
-  for (let i = 0; i < 1600; i++) {
+  for (let i = 0; i < 3200; i++) {
     const x = rand() * size;
     const y = rand() * size;
-    const len = 3 + rand() * 5;
-    aCtx.strokeStyle = rand() > 0.5 ? 'rgba(255,255,255,0.35)' : 'rgba(180,180,180,0.35)';
-    aCtx.lineWidth = 1;
+    const len = 5 + rand() * 9;
+    aCtx.strokeStyle = rand() > 0.5 ? 'rgba(255,255,255,0.42)' : 'rgba(165,165,165,0.42)';
+    aCtx.lineWidth = 1.2;
     aCtx.beginPath();
     aCtx.moveTo(x, y);
-    aCtx.lineTo(x + (rand() - 0.5) * 1.5, y + len);
+    aCtx.lineTo(x + (rand() - 0.5) * 2.2, y + len);
     aCtx.stroke();
 
-    bCtx.strokeStyle = rand() > 0.5 ? 'rgba(215,215,215,0.4)' : 'rgba(60,60,60,0.4)';
+    bCtx.strokeStyle = rand() > 0.5 ? 'rgba(225,225,225,0.48)' : 'rgba(50,50,50,0.48)';
     bCtx.beginPath();
     bCtx.moveTo(x, y);
     bCtx.lineTo(x, y + len);
@@ -242,11 +243,13 @@ export function getFaceSkinTextures() {
   const map = new THREE.CanvasTexture(aCanvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.repeat.set(2, 2);
+  map.repeat.set(2.4, 2.4);
+  map.anisotropy = 8;
 
   const bumpMap = new THREE.CanvasTexture(bCanvas);
   bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
-  bumpMap.repeat.set(2, 2);
+  bumpMap.repeat.set(2.4, 2.4);
+  bumpMap.anisotropy = 8;
 
   sharedFaceSkinTex = { map, bumpMap };
   return sharedFaceSkinTex;
@@ -271,9 +274,10 @@ export function getEarTagTexture(earTag: string): THREE.CanvasTexture {
   }
 
   const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
+  canvas.width = 256;
+  canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
+  ctx.scale(2, 2);
 
   ctx.fillStyle = '#facc15';
   ctx.fillRect(0, 0, 128, 128);
@@ -306,6 +310,7 @@ export function getEarTagTexture(earTag: string): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
   tex.needsUpdate = true;
   earTagCache.set(earTag, tex);
   return tex;

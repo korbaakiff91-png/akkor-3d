@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Check, Loader2, Save, Trash2 } from 'lucide-react';
+import { Baby, Check, Loader2, Save, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
 import type { Sheep } from '../../types/sheep';
 import { BIRTH_TYPE_LABELS, SHEEP_BREEDS, getBreedProfile } from '../../utils/breeds';
+import { addDaysIso } from '../../utils/formatters';
 
 interface IdentityTabProps {
   sheep: Sheep;
@@ -24,6 +25,9 @@ export function IdentityTab({ sheep, onUpdated, onDeleted }: IdentityTabProps) {
     face_color_hex: sheep.face_color_hex,
     tail_type: sheep.tail_type,
     has_horns: sheep.has_horns,
+    is_pregnant: Boolean(sheep.is_pregnant),
+    mating_date: sheep.mating_date || '',
+    expected_birth_date: sheep.expected_birth_date || '',
     flock_group: sheep.flock_group,
     notes: sheep.notes,
   });
@@ -46,6 +50,9 @@ export function IdentityTab({ sheep, onUpdated, onDeleted }: IdentityTabProps) {
       face_color_hex: sheep.face_color_hex,
       tail_type: sheep.tail_type,
       has_horns: sheep.has_horns,
+      is_pregnant: Boolean(sheep.is_pregnant),
+      mating_date: sheep.mating_date || '',
+      expected_birth_date: sheep.expected_birth_date || '',
       flock_group: sheep.flock_group,
       notes: sheep.notes,
     });
@@ -138,13 +145,15 @@ export function IdentityTab({ sheep, onUpdated, onDeleted }: IdentityTabProps) {
           <span className="text-[11px] font-medium text-slate-400">Cinsiyet</span>
           <select
             value={form.gender}
-            onChange={(e) =>
+            onChange={(e) => {
+              const nextGender = e.target.value as 'male' | 'female';
               setForm({
                 ...form,
-                gender: e.target.value as 'male' | 'female',
-                has_horns: e.target.value === 'male' ? getBreedProfile(form.breed).maleHornsDefault : false,
-              })
-            }
+                gender: nextGender,
+                has_horns: nextGender === 'male' ? getBreedProfile(form.breed).maleHornsDefault : false,
+                is_pregnant: nextGender === 'female' ? form.is_pregnant : false,
+              });
+            }}
             className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
           >
             <option value="male">Koç (Erkek)</option>
@@ -202,6 +211,70 @@ export function IdentityTab({ sheep, onUpdated, onDeleted }: IdentityTabProps) {
           />
         </label>
       </div>
+
+      {/* Pregnancy (Gebelik / Hamilelik) Tracking — Shown on 3D View! */}
+      {form.gender === 'female' && (
+        <div className="rounded-xl border border-fuchsia-500/35 bg-fuchsia-950/20 p-3 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-fuchsia-300">
+              <Baby className="h-4 w-4 text-fuchsia-400" />
+              Gebelik (Hamilelik) Durumu
+            </h4>
+            <button
+              type="button"
+              onClick={() =>
+                setForm((prev) => ({
+                  ...prev,
+                  is_pregnant: !prev.is_pregnant,
+                  mating_date: !prev.is_pregnant ? prev.mating_date : '',
+                  expected_birth_date: !prev.is_pregnant ? prev.expected_birth_date : '',
+                }))
+              }
+              className={`rounded-lg border px-3 py-1 text-xs font-bold transition cursor-pointer ${
+                form.is_pregnant
+                  ? 'border-fuchsia-400 bg-fuchsia-500/25 text-fuchsia-100'
+                  : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {form.is_pregnant ? '✓ GEBE (HAMİLE)' : 'Gebe Değil'}
+            </button>
+          </div>
+
+          {form.is_pregnant && (
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <label className="space-y-1">
+                <span className="text-[10px] text-fuchsia-200/80">
+                  Koç Katım / Aşım Tarihi (Opsiyonel)
+                </span>
+                <input
+                  type="date"
+                  value={form.mating_date}
+                  onChange={(e) => {
+                    const md = e.target.value;
+                    setForm((prev) => ({
+                      ...prev,
+                      mating_date: md,
+                      expected_birth_date: md ? addDaysIso(md, 150) : prev.expected_birth_date,
+                    }));
+                  }}
+                  className="w-full rounded-lg border border-fuchsia-500/40 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[10px] text-fuchsia-200/80">
+                  Tahmini Doğum Tarihi (150 Gün)
+                </span>
+                <input
+                  type="date"
+                  value={form.expected_birth_date}
+                  onChange={(e) => setForm({ ...form, expected_birth_date: e.target.value })}
+                  className="w-full rounded-lg border border-fuchsia-500/40 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                />
+              </label>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 3D Appearance & BCS Controls */}
       <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3 space-y-3">

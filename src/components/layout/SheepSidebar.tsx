@@ -1,5 +1,6 @@
-import { Search, ShieldAlert, Sparkles, CheckCircle2, Clock } from 'lucide-react';
+import { Baby, Search, ShieldAlert, Sparkles, CheckCircle2, Clock } from 'lucide-react';
 import type { Sheep } from '../../types/sheep';
+import { getPregnancyInfo } from '../../utils/formatters';
 
 interface SheepSidebarProps {
   items: Sheep[];
@@ -84,6 +85,7 @@ export function SheepSidebar({
             const selected = item.id === selectedId;
             const alertLevel = item.vaccine_summary?.alert_level;
             const weight = item.weight_stats?.latest_weight_kg ?? item.birth_weight_kg;
+            const preg = getPregnancyInfo(item);
 
             return (
               <button
@@ -144,8 +146,16 @@ export function SheepSidebar({
                     <span className="truncate text-[10px] text-slate-400">{item.breed}</span>
                   </div>
 
-                  <div className="mt-1 flex items-center justify-between">
-                    <span className="truncate text-[10px] text-slate-500">{item.flock_group}</span>
+                  <div className="mt-1 flex flex-wrap items-center justify-between gap-1">
+                    <div className="flex items-center gap-1 min-w-0">
+                      {preg.isPregnant && (
+                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-fuchsia-400/50 bg-fuchsia-500/20 px-1.5 py-0.5 text-[9px] font-bold text-fuchsia-200">
+                          <Baby className="h-2.5 w-2.5" />
+                          {preg.daysLeft !== null ? `Gebe (${preg.daysLeft}g)` : 'Gebe'}
+                        </span>
+                      )}
+                      <span className="truncate text-[10px] text-slate-500">{item.flock_group}</span>
+                    </div>
                     {alertLevel === 'overdue' && (
                       <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-rose-300">
                         <ShieldAlert className="h-2.5 w-2.5" />

@@ -88,7 +88,10 @@ export const api = {
       dose?: string;
       batch_no?: string;
       veterinarian?: string;
+      status?: 'completed' | 'scheduled';
       notes?: string;
+      reminder_days_before?: number;
+      reminder_note?: string;
     }
   ) {
     return request<VaccinationRecord>(`/api/sheep/${encodeURIComponent(sheepId)}/vaccines`, {
@@ -111,6 +114,24 @@ export const api = {
   }) {
     return request<{ inserted: number }>('/api/vaccines/bulk', {
       method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateVaccine(
+    vaccineId: string,
+    payload: {
+      administered_at?: string;
+      next_due_at?: string | null;
+      status?: 'completed' | 'scheduled';
+      notes?: string;
+      reminder_days_before?: number;
+      reminder_note?: string;
+    }
+  ) {
+    return request<VaccinationRecord>(`/api/vaccines/records/${encodeURIComponent(vaccineId)}`, {
+      method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });

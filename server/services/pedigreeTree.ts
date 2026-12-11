@@ -222,7 +222,12 @@ export interface VaccineSummary {
 }
 
 export function computeVaccineSummary(
-  records: Array<{ vaccine_name: string; next_due_at: string | null; status: string }>
+  records: Array<{
+    vaccine_name: string;
+    next_due_at: string | null;
+    status: string;
+    reminder_days_before?: number | null;
+  }>
 ): VaccineSummary {
   if (records.length === 0) {
     return {
@@ -248,10 +253,14 @@ export function computeVaccineSummary(
     const due = new Date(r.next_due_at);
     due.setHours(0, 0, 0, 0);
     const diffDays = Math.round((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+    const leadDays =
+      typeof r.reminder_days_before === 'number' && r.reminder_days_before > 0
+        ? Math.max(7, r.reminder_days_before)
+        : 14;
 
     if (diffDays < 0) {
       overdueCount += 1;
-    } else if (diffDays <= 14) {
+    } else if (diffDays <= leadDays) {
       upcomingCount += 1;
     }
 

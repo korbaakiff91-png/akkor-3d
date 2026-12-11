@@ -388,8 +388,12 @@ export async function generatePedigreePdfBuffer(sheepId: string): Promise<Buffer
         weightStats.latest_weight_kg ? `${weightStats.latest_weight_kg.toFixed(1)} kg` : '-',
       ],
       [
-        'Günlük Artış (GCAA)',
-        weightStats.overall_adg_grams ? `${weightStats.overall_adg_grams} g/gün` : '-',
+        'Günlük Kilo Artışı',
+        weightStats.overall_adg_grams
+          ? Math.abs(weightStats.overall_adg_grams) >= 1000
+            ? `${weightStats.overall_adg_grams > 0 ? '+' : ''}${(weightStats.overall_adg_grams / 1000).toFixed(1)} kg/gün`
+            : `${weightStats.overall_adg_grams > 0 ? '+' : ''}${weightStats.overall_adg_grams} gr/gün`
+          : '-',
       ],
       ['Vücut Kondisyon (VKS)', `${Number(sheep.bcs_score || 3).toFixed(1)} / 5.0`],
       ['Kuyruk / Boynuz', `${sheep.tail_type === 'fat' ? 'Yağlı' : 'İnce'} / ${sheep.has_horns ? 'Boynuzlu' : 'Boynuzsuz'}`],
@@ -560,7 +564,13 @@ export async function generatePedigreePdfBuffer(sheepId: string): Promise<Buffer
       .fontSize(7.2)
       .fillColor(MUTED)
       .text(
-        `Toplam ${weights.length} tartım  |  GCAA: ${weightStats.overall_adg_grams ?? '-'} g/gün`,
+        `Toplam ${weights.length} tartım  |  Günlük Artış: ${
+          weightStats.overall_adg_grams !== null
+            ? Math.abs(weightStats.overall_adg_grams) >= 1000
+              ? `${(weightStats.overall_adg_grams / 1000).toFixed(1)} kg/gün`
+              : `${weightStats.overall_adg_grams} gr/gün`
+            : '-'
+        }`,
         42 + 165,
         botY + 7.5,
         { width: halfW - 180, align: 'right' }

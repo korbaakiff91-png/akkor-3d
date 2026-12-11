@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
-import { Camera, Loader2, Plus, X } from 'lucide-react';
+import { Baby, Camera, Loader2, Plus, X } from 'lucide-react';
 import { api } from '../../api/client';
 import type { ModelJob, Sheep } from '../../types/sheep';
 import { BIRTH_TYPE_LABELS, SHEEP_BREEDS, getBreedProfile } from '../../utils/breeds';
+import { addDaysIso } from '../../utils/formatters';
 
 interface AddSheepModalProps {
   allSheep: Sheep[];
@@ -28,6 +29,9 @@ export function AddSheepModal({ allSheep, onClose, onCreated }: AddSheepModalPro
     face_color_hex: defaultBreed.defaultFaceHex,
     tail_type: defaultBreed.tailType,
     has_horns: defaultBreed.maleHornsDefault,
+    is_pregnant: false,
+    mating_date: '',
+    expected_birth_date: '',
     flock_group: 'Ana Damızlık Sürüsü',
     father_id: '',
     mother_id: '',
@@ -157,16 +161,18 @@ export function AddSheepModal({ allSheep, onClose, onCreated }: AddSheepModalPro
               <span className="text-[11px] font-medium text-slate-400">Cinsiyet</span>
               <select
                 value={form.gender}
-                onChange={(e) =>
+                onChange={(e) => {
+                  const nextGender = e.target.value as 'male' | 'female';
                   setForm({
                     ...form,
-                    gender: e.target.value as 'male' | 'female',
+                    gender: nextGender,
                     has_horns:
-                      e.target.value === 'male'
+                      nextGender === 'male'
                         ? getBreedProfile(form.breed).maleHornsDefault
                         : false,
-                  })
-                }
+                    is_pregnant: nextGender === 'female' ? form.is_pregnant : false,
+                  });
+                }}
                 className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
               >
                 <option value="male">Koç (Erkek)</option>
@@ -256,6 +262,57 @@ export function AddSheepModal({ allSheep, onClose, onCreated }: AddSheepModalPro
               </select>
             </label>
           </div>
+
+          {form.gender === 'female' && (
+            <div className="rounded-xl border border-fuchsia-500/35 bg-fuchsia-950/20 p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-xs font-bold text-fuchsia-200">
+                  <Baby className="h-4 w-4 text-fuchsia-400" />
+                  Hayvan Hamile (Gebe) mi?
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setForm((prev) => ({ ...prev, is_pregnant: !prev.is_pregnant }))}
+                  className={`rounded-lg border px-3 py-1 text-xs font-bold transition cursor-pointer ${
+                    form.is_pregnant
+                      ? 'border-fuchsia-400 bg-fuchsia-500/25 text-fuchsia-100'
+                      : 'border-slate-700 bg-slate-900 text-slate-400'
+                  }`}
+                >
+                  {form.is_pregnant ? '✓ GEBE (HAMİLE)' : 'Hayır'}
+                </button>
+              </div>
+              {form.is_pregnant && (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <label className="space-y-0.5">
+                    <span className="text-[10px] text-fuchsia-200/80">Koç Katım / Aşım Tarihi</span>
+                    <input
+                      type="date"
+                      value={form.mating_date}
+                      onChange={(e) => {
+                        const md = e.target.value;
+                        setForm((prev) => ({
+                          ...prev,
+                          mating_date: md,
+                          expected_birth_date: md ? addDaysIso(md, 150) : prev.expected_birth_date,
+                        }));
+                      }}
+                      className="w-full rounded-lg border border-fuchsia-500/40 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                    />
+                  </label>
+                  <label className="space-y-0.5">
+                    <span className="text-[10px] text-fuchsia-200/80">Tahmini Doğum (150 Gün)</span>
+                    <input
+                      type="date"
+                      value={form.expected_birth_date}
+                      onChange={(e) => setForm({ ...form, expected_birth_date: e.target.value })}
+                      className="w-full rounded-lg border border-fuchsia-500/40 bg-slate-950 px-2.5 py-1.5 text-xs text-white"
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Optional Direct Photo Capture for Auto-3D */}
           <div className="rounded-xl border border-dashed border-emerald-500/40 bg-emerald-500/5 p-3.5">
