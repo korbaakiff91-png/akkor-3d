@@ -11,7 +11,7 @@ export interface AuthUser {
 }
 
 const SESSION_COOKIE = 'akkor_session';
-const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
+const SESSION_TTL_SECONDS = 60 * 60 * 12; // Max 12h server-side validity; cookie itself is session-only (cleared when app closes)
 
 function hashPassword(password: string, salt?: string): { hash: string; salt: string } {
   const actualSalt = salt || crypto.randomBytes(16).toString('hex');
@@ -37,9 +37,10 @@ function readSessionCookie(req: express.Request): string | null {
 }
 
 function setSessionCookie(res: express.Response, token: string): void {
+  // No Max-Age / Expires -> browser session cookie: automatically expires when the app window closes!
   res.setHeader(
     'Set-Cookie',
-    `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_TTL_SECONDS}`
+    `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax`
   );
 }
 
@@ -103,6 +104,15 @@ export function createAuthRouter(options?: { disableAuth?: boolean }) {
     return readSessionCookie(req) === makePinToken(accessPin);
   };
 
+  // Clear any old sessions whenever the server starts fresh (e.g. PC restart or server restart)
+  if (!options?.disableAuth) {
+    try {
+      getDb().prepare('DELETE FROM user_sessions').run();
+    } catch {
+      // ignore if table not ready
+    }
+  }
+
   // GET /api/auth/status
   router.get('/status', (req, res) => {
     if (options?.disableAuth) {
@@ -112,6 +122,7 @@ export function createAuthRouter(options?: { disableAuth?: boolean }) {
         pin_required: false,
         authenticated: true,
         user: null,
+        last_username: null,
       });
       return;
     }
@@ -119,6 +130,9 @@ export function createAuthRouter(options?: { disableAuth?: boolean }) {
     const count = getUserCount();
     const user = getAuthenticatedUser(req);
     const pinAuthed = isPinAuthenticated(req);
+    const firstUser = getDb()
+      .prepare('SELECT username FROM users ORDER BY created_at ASC LIMIT 1')
+      .get() as { username: string } | undefined;
 
     res.json({
       setup_required: count === 0 && !accessPin,
@@ -126,6 +140,7 @@ export function createAuthRouter(options?: { disableAuth?: boolean }) {
       pin_required: Boolean(accessPin) && count === 0,
       authenticated: Boolean(user) || pinAuthed,
       user,
+      last_username: firstUser?.username ?? null,
     });
   });
 

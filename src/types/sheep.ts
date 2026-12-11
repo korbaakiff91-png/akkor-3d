@@ -11,6 +11,7 @@ export interface AuthStatus {
   pin_required: boolean;
   authenticated: boolean;
   user: AuthUser | null;
+  last_username?: string | null;
 }
 
 export interface ExternalParentInfo {

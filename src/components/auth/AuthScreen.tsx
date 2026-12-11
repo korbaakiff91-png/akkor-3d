@@ -17,12 +17,22 @@ import type { AuthUser } from '../../types/sheep';
 interface AuthScreenProps {
   setupRequired: boolean;
   pinRequired: boolean;
+  rememberedUsername?: string;
   onAuthenticated: (user: AuthUser | null) => void;
 }
 
-export function AuthScreen({ setupRequired, pinRequired, onAuthenticated }: AuthScreenProps) {
+export function AuthScreen({
+  setupRequired,
+  pinRequired,
+  rememberedUsername = '',
+  onAuthenticated,
+}: AuthScreenProps) {
+  const initialUsername = setupRequired
+    ? ''
+    : localStorage.getItem('akkor_remembered_username') || rememberedUsername || '';
+
   const [mode, setMode] = useState<'login' | 'register'>(setupRequired ? 'register' : 'login');
-  const [username, setUsername] = useState('');
+  const [username, setUsername] = useState(initialUsername);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -72,6 +82,9 @@ export function AuthScreen({ setupRequired, pinRequired, onAuthenticated }: Auth
           display_name: displayName.trim() || undefined,
           farm_name: farmName.trim() || undefined,
         });
+        if (res.user?.username) {
+          localStorage.setItem('akkor_remembered_username', res.user.username);
+        }
         onAuthenticated(res.user);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Hesap oluşturulamadı.');
@@ -90,6 +103,9 @@ export function AuthScreen({ setupRequired, pinRequired, onAuthenticated }: Auth
     setLoading(true);
     try {
       const res = await api.loginUser(username.trim(), password);
+      if (res.user?.username) {
+        localStorage.setItem('akkor_remembered_username', res.user.username);
+      }
       onAuthenticated(res.user);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Giriş başarısız.');
@@ -126,6 +142,8 @@ export function AuthScreen({ setupRequired, pinRequired, onAuthenticated }: Auth
               type="button"
               onClick={() => {
                 setMode('login');
+                setUsername(localStorage.getItem('akkor_remembered_username') || rememberedUsername || '');
+                setPassword('');
                 setError(null);
               }}
               className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition cursor-pointer ${
@@ -141,6 +159,9 @@ export function AuthScreen({ setupRequired, pinRequired, onAuthenticated }: Auth
               type="button"
               onClick={() => {
                 setMode('register');
+                setUsername('');
+                setPassword('');
+                setConfirmPassword('');
                 setError(null);
               }}
               className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition cursor-pointer ${
@@ -221,7 +242,7 @@ export function AuthScreen({ setupRequired, pinRequired, onAuthenticated }: Auth
                 <input
                   type="text"
                   required
-                  autoFocus
+                  autoFocus={mode === 'register' || !initialUsername}
                   autoComplete="username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
@@ -239,6 +260,7 @@ export function AuthScreen({ setupRequired, pinRequired, onAuthenticated }: Auth
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
+                    autoFocus={mode === 'login' && Boolean(initialUsername)}
                     autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -293,8 +315,8 @@ export function AuthScreen({ setupRequired, pinRequired, onAuthenticated }: Auth
           </button>
 
           <p className="text-center text-[10px] leading-relaxed text-slate-500">
-            Hesabınız bu bilgisayarın kendi yerel veritabanında şifrelenerek saklanır; oturumunuz 30
-            gün boyunca güvenle açık kalır.
+            Kullanıcı adınız bu bilgisayarda hatırlanır; güvenliğiniz için uygulama her kapatılıp
+            açıldığında şifreniz tekrar istenir.
           </p>
         </form>
       </div>

@@ -29,6 +29,7 @@ export function App() {
   const [authState, setAuthState] = useState<'checking' | 'locked' | 'ready'>('checking');
   const [setupRequired, setSetupRequired] = useState(false);
   const [pinRequired, setPinRequired] = useState(false);
+  const [rememberedUsername, setRememberedUsername] = useState('');
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [sheepList, setSheepList] = useState<Sheep[]>([]);
   const [stats, setStats] = useState<FlockStats>({
@@ -114,11 +115,32 @@ export function App() {
   useEffect(() => {
     api
       .getAuthStatus()
-      .then((res) => {
+      .then(async (res) => {
         setSetupRequired(Boolean(res.setup_required));
         setPinRequired(Boolean(res.pin_required));
-        setCurrentUser(res.user ?? null);
-        setAuthState(res.auth_required && !res.authenticated ? 'locked' : 'ready');
+        const savedUser =
+          localStorage.getItem('akkor_remembered_username') || res.last_username || '';
+        setRememberedUsername(savedUser);
+
+        if (!res.auth_required) {
+          setCurrentUser(res.user ?? null);
+          setAuthState('ready');
+          return;
+        }
+
+        // Require password on every fresh app window launch (sessionStorage resets when window closes,
+        // while staying unlocked on F5 refresh within the same open window)
+        const windowUnlocked = sessionStorage.getItem('akkor_window_unlocked') === '1';
+        if (res.authenticated && windowUnlocked) {
+          setCurrentUser(res.user ?? null);
+          setAuthState('ready');
+        } else {
+          if (res.authenticated && !windowUnlocked) {
+            await api.logout().catch(() => {});
+          }
+          setCurrentUser(null);
+          setAuthState('locked');
+        }
       })
       .catch(() => {
         setAuthState('ready');
@@ -126,6 +148,7 @@ export function App() {
   }, []);
 
   const handleLogout = async () => {
+    sessionStorage.removeItem('akkor_window_unlocked');
     try {
       await api.logout();
     } catch {
@@ -343,7 +366,13 @@ export function App() {
       <AuthScreen
         setupRequired={setupRequired}
         pinRequired={pinRequired}
+        rememberedUsername={rememberedUsername}
         onAuthenticated={(user) => {
+          sessionStorage.setItem('akkor_window_unlocked', '1');
+          if (user?.username) {
+            localStorage.setItem('akkor_remembered_username', user.username);
+            setRememberedUsername(user.username);
+          }
           setCurrentUser(user);
           setSetupRequired(false);
           setAuthState('ready');
