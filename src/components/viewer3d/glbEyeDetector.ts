@@ -175,8 +175,9 @@ export function detectGlbHeadAndEyes(normalizedRoot: THREE.Object3D): DetectedGl
   const faceRight = new THREE.Vector3(-faceForward.z, 0, faceForward.x).normalize();
 
   const headHeight = THREE.MathUtils.clamp(headMaxY - snoutTip.y, 0.28, 0.46);
-  const eyeY = snoutTip.y + headHeight * 0.51;
-  const eyeRadius = THREE.MathUtils.clamp(headHeight * 0.062, 0.022, 0.028);
+  // Real ovine eyes sit just below the brow ridge (~46% up from snout tip to forehead crown)
+  const eyeY = snoutTip.y + headHeight * 0.46;
+  const eyeRadius = THREE.MathUtils.clamp(headHeight * 0.056, 0.02, 0.026);
 
   // 6. Measure exact front nose-bridge depth along face centerline at eyeY
   let bridgeFront = -Infinity;
@@ -190,20 +191,20 @@ export function detectGlbHeadAndEyes(normalizedRoot: THREE.Object3D): DetectedGl
     }
   }
 
-  // Orbital eye sockets sit ~5.5cm behind the nose bridge on the outer front-lateral corners under each ear
-  const targetDf = (bridgeFront > -50 ? bridgeFront : -0.09) - 0.055;
+  // The anatomical orbital socket sits right at the front-to-side cheek inflection (~3.2cm behind bridgeFront)
+  const targetDf = (bridgeFront > -50 ? bridgeFront : -0.09) - 0.032;
   const eyeCenter = new THREE.Vector3(
     snoutTip.x + faceForward.x * targetDf,
     eyeY,
     snoutTip.z + faceForward.z * targetDf
   );
 
-  // 7. Snap each eye symmetrically onto the actual lateral orbital socket surface
+  // 7. Snap each eye onto the exact orbital cheek inflection (tucked cleanly inside the face contour, never on the ear edge!)
   const snapSideEye = (side: -1 | 1): GlbEyePlacement => {
     const dir = new THREE.Vector3()
       .copy(faceForward)
-      .multiplyScalar(0.62)
-      .addScaledVector(faceRight, side * 0.78)
+      .multiplyScalar(0.72)
+      .addScaledVector(faceRight, side * 0.69)
       .normalize();
 
     let bestItem: { p: THREE.Vector3; n: THREE.Vector3 } | null = null;
@@ -216,9 +217,11 @@ export function detectGlbHeadAndEyes(normalizedRoot: THREE.Object3D): DetectedGl
       const dl = relX * faceRight.x + relZ * faceRight.z;
       const dy = item.p.y - eyeY;
 
-      // Tightly anchored at the lateral orbital socket plane (never slides forward onto narrow nose bridge!)
-      if (df > -0.045 && df < 0.04 && Math.abs(dy) < 0.028 && dl * side > 0.095 && dl * side < 0.148) {
-        const score = dl * side * 0.78 + df * 0.42 - Math.abs(dy) * 0.65;
+      // Stay tightly inside the true orbital socket band (|dl| = 0.082..0.122 — never drifts out to ear edge!)
+      if (df > -0.042 && df < 0.042 && Math.abs(dy) < 0.025 && dl * side > 0.082 && dl * side < 0.124) {
+        // Prefer matching target orbital depth (df ≈ 0) and ideal lateral socket (~0.104)
+        const latErr = Math.abs(dl * side - 0.104);
+        const score = -latErr * 1.4 - Math.abs(df) * 1.1 - Math.abs(dy) * 0.9 + (item.n.x * dir.x + item.n.z * dir.z) * 0.04;
         if (score > bestScore) {
           bestScore = score;
           bestItem = item;
@@ -229,32 +232,33 @@ export function detectGlbHeadAndEyes(normalizedRoot: THREE.Object3D): DetectedGl
     if (!bestItem) {
       const fallbackPos = eyeCenter
         .clone()
-        .addScaledVector(faceRight, side * 0.125);
+        .addScaledVector(faceRight, side * 0.104);
       return {
         pos: [fallbackPos.x, fallbackPos.y, fallbackPos.z],
-        normal: [dir.x, 0.04, dir.z],
+        normal: [dir.x, 0.03, dir.z],
       };
     }
 
-    // Average nearby surface normals so the eyeball sits flush inside the cheek contour
+    // Average nearby surface normals so the low-profile eye sits 100% tangent & flush against the face mesh
     const avgNormal = new THREE.Vector3();
     let nCount = 0;
     for (const item of headVerts) {
-      if (item.p.distanceToSquared(bestItem.p) < 0.0022) {
+      if (item.p.distanceToSquared(bestItem.p) < 0.0025) {
         avgNormal.add(item.n);
         nCount++;
       }
     }
     if (nCount > 0 && avgNormal.lengthSq() > 0.0001) {
       avgNormal.normalize();
-      if (avgNormal.dot(dir) < 0.1) avgNormal.copy(dir);
+      if (avgNormal.dot(dir) < 0.15) avgNormal.copy(dir);
     } else {
       avgNormal.copy(dir);
     }
 
-    const gaze = avgNormal.multiplyScalar(0.48).addScaledVector(dir, 0.52).normalize();
-    // Tuck eyeball slightly into the socket so it sits organically flush without poking past cheek silhouette
-    const placed = bestItem.p.clone().addScaledVector(gaze, -eyeRadius * 0.24);
+    // Strongly follow the actual mesh surface normal (70%) so the eye hugs the curved cheek flush
+    const gaze = avgNormal.multiplyScalar(0.7).addScaledVector(dir, 0.3).normalize();
+    // Seat the low-profile eye directly flush onto the socket surface (zero bulging overhang!)
+    const placed = bestItem.p.clone().addScaledVector(gaze, -0.003);
 
     return {
       pos: [placed.x, placed.y, placed.z],

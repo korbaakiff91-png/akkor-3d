@@ -47,7 +47,9 @@ function buildLevelEyeQuaternion(normalTuple: [number, number, number]): THREE.Q
 function enhanceUntexturedGeometry(
   geometry: THREE.BufferGeometry,
   coatHex: string,
-  faceHex: string
+  faceHex: string,
+  eyeSocketsWorld?: THREE.Vector3[],
+  meshWorldMatrix?: THREE.Matrix4
 ): void {
   geometry.computeVertexNormals();
   geometry.computeBoundingBox();
@@ -118,7 +120,9 @@ function enhanceUntexturedGeometry(
   const coatColor = new THREE.Color(coatHex || '#f2ede1');
   const faceColor = new THREE.Color(faceHex || '#322923');
   const shadowColor = coatColor.clone().multiplyScalar(0.56);
+  const socketShadeColor = new THREE.Color('#231b16');
   const tmpColor = new THREE.Color();
+  const vWorld = new THREE.Vector3();
   const colors = new Float32Array(pos.count * 3);
 
   for (let i = 0; i < pos.count; i++) {
@@ -133,6 +137,18 @@ function enhanceUntexturedGeometry(
     tmpColor.copy(coatColor).lerp(faceColor, legMix);
     tmpColor.lerp(shadowColor, cavityDark);
     tmpColor.multiplyScalar(Math.min(1.08, verticalAo));
+
+    // Soft organic orbital socket shading painted right into the mesh behind each detected eye
+    if (eyeSocketsWorld && eyeSocketsWorld.length > 0 && meshWorldMatrix) {
+      vWorld.set(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(meshWorldMatrix);
+      for (const eyePos of eyeSocketsWorld) {
+        const d2 = vWorld.distanceToSquared(eyePos);
+        if (d2 < 0.0036) {
+          const falloff = Math.exp(-d2 / 0.00085);
+          tmpColor.lerp(socketShadeColor, falloff * 0.58);
+        }
+      }
+    }
 
     colors[i * 3] = tmpColor.r;
     colors[i * 3 + 1] = tmpColor.g;
@@ -189,22 +205,22 @@ function GlbSheepEye({ placement, side, radius, lidColorHex }: GlbSheepEyeProps)
   });
 
   return (
-    <group position={placement.pos} quaternion={quat} scale={[s * 1.12, s * 0.92, s]}>
-      {/* Subtle sculpted dark-brown orbital socket crease (organic, non-cartoonish) */}
-      <mesh position={[0, 0, -0.002]} scale={[1.1, 0.96, 0.6]}>
-        <torusGeometry args={[0.0335, 0.0048, 12, 24]} />
-        <meshStandardMaterial color="#2a211c" roughness={0.78} />
+    <group position={placement.pos} quaternion={quat} scale={[s * 1.08, s * 0.78, s * 0.44]}>
+      {/* Soft face-blended orbital skin fold (low-profile, merges flush into mesh) */}
+      <mesh position={[0, 0, -0.002]} scale={[1.12, 1.0, 0.5]}>
+        <torusGeometry args={[0.0335, 0.0042, 12, 24]} />
+        <meshStandardMaterial color={lidColorHex} roughness={0.86} />
       </mesh>
 
-      {/* Animated Eyeball — real sheep eyes have dark-tinted sclera mostly filled by rich amber iris */}
+      {/* Animated Low-Profile Anatomical Eyeball (zero marble bulge in side silhouette!) */}
       <group ref={eyeballRef}>
-        {/* Deep dark-olive-brown sclera (sheep rarely expose bright white sclera) */}
+        {/* Deep dark-brown sclera */}
         <mesh>
           <sphereGeometry args={[0.033, 22, 20]} />
-          <meshStandardMaterial color="#2c241d" roughness={0.14} metalness={0.08} />
+          <meshStandardMaterial color="#241d17" roughness={0.14} metalness={0.08} />
         </mesh>
 
-        {/* Wide golden-amber striated iris + horizontal rectangular sheep pupil covering front hemisphere */}
+        {/* Golden-amber striated iris + horizontal rectangular sheep pupil */}
         <mesh position={[0, 0, 0.017]} scale={[1.04, 1.0, 0.74]}>
           <sphereGeometry args={[0.0295, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.56]} />
           <meshStandardMaterial
@@ -213,11 +229,11 @@ function GlbSheepEye({ placement, side, radius, lidColorHex }: GlbSheepEyeProps)
             roughness={0.07}
             metalness={0.12}
             emissive="#3b260c"
-            emissiveIntensity={0.16}
+            emissiveIntensity={0.14}
           />
         </mesh>
 
-        {/* Crisp front cornea iris disc for clear horizontal sheep pupil detail */}
+        {/* Crisp front cornea iris disc */}
         <mesh position={[0, 0, 0.0334]}>
           <circleGeometry args={[0.0255, 28]} />
           <meshStandardMaterial
@@ -226,47 +242,42 @@ function GlbSheepEye({ placement, side, radius, lidColorHex }: GlbSheepEyeProps)
             roughness={0.05}
             metalness={0.14}
             emissive="#4a300e"
-            emissiveIntensity={0.2}
+            emissiveIntensity={0.18}
           />
         </mesh>
 
-        {/* Primary glossy wet cornea specular catchlight */}
+        {/* Subtle glossy wet cornea catchlight */}
         <mesh position={[-0.007 * sideSign, 0.008, 0.0346]}>
-          <circleGeometry args={[0.0044, 12]} />
-          <meshBasicMaterial color="#ffffff" transparent opacity={0.92} />
-        </mesh>
-        {/* Subtle lower wet rim glint */}
-        <mesh position={[0.006 * sideSign, -0.006, 0.0345]}>
-          <circleGeometry args={[0.0022, 10]} />
-          <meshBasicMaterial color="#fff7ed" transparent opacity={0.55} />
+          <circleGeometry args={[0.004, 12]} />
+          <meshBasicMaterial color="#ffffff" transparent opacity={0.88} />
         </mesh>
       </group>
 
-      {/* Articulated Upper Eyelid hugging eye into an authentic almond shape */}
+      {/* Articulated Upper Eyelid hugging eye into an organic almond socket */}
       <group ref={upperLidRef} rotation={[-0.56, 0, 0]}>
-        <mesh scale={[1.06, 1.05, 1.06]}>
-          <sphereGeometry args={[0.0352, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52]} />
+        <mesh scale={[1.07, 1.06, 1.07]}>
+          <sphereGeometry args={[0.0352, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.54]} />
           <meshStandardMaterial
             color={lidColorHex}
             map={faceTex.map}
-            roughness={0.86}
+            roughness={0.88}
             side={THREE.DoubleSide}
           />
         </mesh>
-        <mesh position={[0, 0.001, 0.036]} rotation={[0.32, 0, 0]} scale={[1.04, 0.25, 0.35]}>
-          <torusGeometry args={[0.024, 0.0024, 6, 16, Math.PI]} />
+        <mesh position={[0, 0.001, 0.036]} rotation={[0.32, 0, 0]} scale={[1.04, 0.22, 0.32]}>
+          <torusGeometry args={[0.024, 0.002, 6, 16, Math.PI]} />
           <meshStandardMaterial color="#1f1814" roughness={0.85} />
         </mesh>
       </group>
 
       {/* Articulated Lower Eyelid */}
       <group ref={lowerLidRef} rotation={[0.52, 0, 0]}>
-        <mesh rotation={[Math.PI, 0, 0]} scale={[1.04, 1.03, 1.04]}>
-          <sphereGeometry args={[0.0348, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.45]} />
+        <mesh rotation={[Math.PI, 0, 0]} scale={[1.05, 1.04, 1.05]}>
+          <sphereGeometry args={[0.0348, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.46]} />
           <meshStandardMaterial
             color={lidColorHex}
             map={faceTex.map}
-            roughness={0.86}
+            roughness={0.88}
             side={THREE.DoubleSide}
           />
         </mesh>
@@ -303,6 +314,17 @@ export function GlbSheepModel({
 
     clone.scale.setScalar(scale);
     clone.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+    clone.updateMatrixWorld(true);
+
+    // Detect orbital eye sockets BEFORE vertex coloring so we can paint subtle recessed socket shadows right onto the mesh!
+    const detected = detectGlbHeadAndEyes(clone);
+    const eyeSocketsWorld: THREE.Vector3[] = [];
+    if (detected) {
+      eyeSocketsWorld.push(
+        new THREE.Vector3(...detected.left.pos),
+        new THREE.Vector3(...detected.right.pos)
+      );
+    }
 
     let embeddedTextureFound = false;
 
@@ -320,7 +342,7 @@ export function GlbSheepModel({
         if (hasTexture) embeddedTextureFound = true;
 
         if (!hasTexture) {
-          enhanceUntexturedGeometry(geo, coatColorHex, faceColorHex);
+          enhanceUntexturedGeometry(geo, coatColorHex, faceColorHex, eyeSocketsWorld, mesh.matrixWorld);
           mesh.geometry = geo;
           mesh.material = new THREE.MeshStandardMaterial({
             vertexColors: true,
@@ -348,8 +370,6 @@ export function GlbSheepModel({
         }
       }
     });
-
-    const detected = detectGlbHeadAndEyes(clone);
 
     return {
       normalizedScene: clone,
@@ -405,8 +425,8 @@ export function GlbSheepModel({
         const normalMat = new THREE.Matrix3().getNormalMatrix(e.object.matrixWorld);
         worldNormal.copy(e.face.normal).applyMatrix3(normalMat).normalize();
       }
-      // Embed eyeball center gently into clicked face point so it sits organically in the socket
-      const placed = localPos.addScaledVector(worldNormal, -baseEyeRadius * 0.1);
+      // Seat low-profile eye directly flush onto the clicked mesh surface
+      const placed = localPos.addScaledVector(worldNormal, -0.003);
       onPickEyePoint(eyePickStep, {
         pos: [
           Number(placed.x.toFixed(4)),
