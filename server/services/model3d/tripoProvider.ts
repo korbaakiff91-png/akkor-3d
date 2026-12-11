@@ -47,16 +47,12 @@ export class Tripo3DProvider implements IModel3DProvider {
     }
 
     const ext = path.extname(photoPaths[0]).toLowerCase().replace('.', '') || 'jpg';
-    const body =
-      tokens.length >= 2
-        ? {
-            type: 'multiview_to_model',
-            files: tokens.map((token) => ({ type: ext, file_token: token })),
-          }
-        : {
-            type: 'image_to_model',
-            file: { type: ext, file_token: tokens[0] },
-          };
+    const body = {
+      type: 'image_to_model',
+      file: { type: ext, file_token: tokens[0] },
+      texture: true,
+      pbr: true,
+    };
 
     const res = await fetch(`${TRIPO_BASE}/task`, {
       method: 'POST',

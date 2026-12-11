@@ -129,7 +129,11 @@ export async function pollModel3DJob(jobId: string): Promise<ModelJobRow | null>
 
   if (pollRes.status === 'succeeded' && pollRes.glbDownloadUrl) {
     try {
-      const glbRes = await fetch(pollRes.glbDownloadUrl);
+      const downloadHeaders: Record<string, string> = {};
+      if (job.provider === 'huggingface' && settings.hf_api_token?.trim()) {
+        downloadHeaders.Authorization = `Bearer ${settings.hf_api_token.trim()}`;
+      }
+      const glbRes = await fetch(pollRes.glbDownloadUrl, { headers: downloadHeaders });
       if (!glbRes.ok) {
         throw new Error(`GLB dosyası indirilemedi (${glbRes.status})`);
       }

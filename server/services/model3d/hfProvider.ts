@@ -215,20 +215,22 @@ export class HuggingFaceProvider implements IModel3DProvider {
     const headers: Record<string, string> = {};
     if (token) headers.Authorization = `Bearer ${token}`;
 
-    // If user configured a free HuggingFace Token (hf_...), prioritize full-color 2048px PBR spaces
-    // (Microsoft TRELLIS.2 -> Hunyuan3D-2.1) so real photo eyes, face, and wool textures are painted onto the .GLB!
-    // Without a token, use fast dedicated-GPU frogleo turbo (always online, high-res 60k sculpt mesh).
+    // If user configured a free HuggingFace Token (hf_...), ALWAYS prioritize full-color 2048px PBR spaces
+    // (Microsoft TRELLIS.2 -> Tencent Hunyuan3D-2.1 -> dylanebert Hunyuan3D-2.1 -> Tencent Hunyuan3D-2)
+    // so real photo eyes, face, pink nose, ear tags, and wool textures are painted onto the .GLB!
     const candidateSpaces: string[] = [];
     if (token) {
-      candidateSpaces.push(requestedSpaceUrl);
-      if (!candidateSpaces.includes('https://microsoft-trellis-2.hf.space')) {
-        candidateSpaces.push('https://microsoft-trellis-2.hf.space');
+      const isUntexturedDefault = requestedSpaceUrl.includes('frogleo');
+      if (!isUntexturedDefault && requestedSpaceUrl) {
+        candidateSpaces.push(requestedSpaceUrl);
       }
-      if (!candidateSpaces.includes('https://dylanebert-hunyuan3d-2-1.hf.space')) {
-        candidateSpaces.push('https://dylanebert-hunyuan3d-2-1.hf.space');
-      }
-      if (!candidateSpaces.includes('https://frogleo-image-to-3d.hf.space')) {
-        candidateSpaces.push('https://frogleo-image-to-3d.hf.space');
+      for (const pbrSpace of [
+        'https://microsoft-trellis-2.hf.space',
+        'https://tencent-hunyuan3d-2-1.hf.space',
+        'https://dylanebert-hunyuan3d-2-1.hf.space',
+        'https://tencent-hunyuan3d-2.hf.space',
+      ]) {
+        if (!candidateSpaces.includes(pbrSpace)) candidateSpaces.push(pbrSpace);
       }
     } else {
       candidateSpaces.push(requestedSpaceUrl);
@@ -306,6 +308,7 @@ export class HuggingFaceProvider implements IModel3DProvider {
       if (p.parameter_name === 'check_box_rembg') return true;
       if (p.parameter_name === 'octree_resolution') return 384;
       if (p.parameter_name === 'target_face_num') return 60000;
+      if (p.parameter_name === 'decimation_target') return 120000;
       if (p.parameter_name === 'texture_size') return 2048;
       if (p.parameter_name === 'steps' || p.parameter_name === 'num_inference_steps') {
         const def = Number(p.parameter_default) || 10;
