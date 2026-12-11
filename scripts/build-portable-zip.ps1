@@ -100,10 +100,13 @@ NASIL CALISTIRILIR?
 3. Uygulama otomatik olarak acilacaktir. Hicbir ek program
    kurmaniza gerek yoktur.
 
-ILK KULLANIM (KENDI CIFTLIGINIZ ICIN):
-- Sag ustteki Ayarlar (disli simgesi) menusunden kendi ciftlik
-  adinizi, isletme numaranizi, veteriner bilginizi ve logonuzu
-  girebilirsiniz.
+ILK KULLANIM (KENDI HESABINIZ VE CIFTLIGINIZ ICIN):
+- Ilk acilista kendi KULLANICI ADINIZI, SIFRENIZI ve ciftlik
+  adinizi olusturma ekrani acilir. Her bilgisayar kendi bagimsiz
+  kullanici adi ve sifresiyle korunur.
+- Istediginiz zaman sag ustteki kullanici simgesinden cikis
+  yapabilir, baska kullanici hesabi acabilir veya Ayarlar'dan
+  sifrenizi degistirebilirsiniz.
 - Ornek suruyu temizleyip kendi hayvanlarinizi sifirdan girmek
   icin Ayarlar -> "Verileri Temizle" butonunu kullanabilirsiniz.
 - Tum verileriniz ve fotograflariniz bu klasorun icindeki "data"

@@ -146,10 +146,28 @@ export function getDb(): DatabaseSync {
       value TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      username TEXT UNIQUE NOT NULL COLLATE NOCASE,
+      display_name TEXT NOT NULL DEFAULT '',
+      password_hash TEXT NOT NULL,
+      password_salt TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'owner',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS user_sessions (
+      token TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_weights_sheep ON weight_records(sheep_id, measured_at);
     CREATE INDEX IF NOT EXISTS idx_vaccines_sheep ON vaccination_records(sheep_id, next_due_at);
     CREATE INDEX IF NOT EXISTS idx_photos_sheep ON sheep_photos(sheep_id);
     CREATE INDEX IF NOT EXISTS idx_jobs_sheep ON model_jobs(sheep_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_sessions_user ON user_sessions(user_id);
   `);
 
   // Safe idempotent schema migrations for existing databases

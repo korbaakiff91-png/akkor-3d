@@ -18,7 +18,7 @@ describe('AKKOR 3D Full-Stack API Integration Tests', () => {
     process.env.AKKOR_DATA_DIR = tmpDir;
     resetDbForTests();
 
-    const app = createApp({ seedDemo: true });
+    const app = createApp({ seedDemo: true, disableAuth: true });
     await new Promise<void>((resolve) => {
       server = app.listen(0, '127.0.0.1', () => {
         const addr = server.address() as AddressInfo;
@@ -197,5 +197,95 @@ describe('AKKOR 3D Full-Stack API Integration Tests', () => {
     const restored = (await restoreRes.json()) as { restored: boolean; sheep_count: number };
     assert.equal(restored.restored, true);
     assert.equal(restored.sheep_count, backup.sheep.length);
+  });
+});
+
+describe('AKKOR 3D User Accounts & First-Run Setup Tests', () => {
+  let tmpDir: string;
+  let server: ReturnType<ReturnType<typeof createApp>['listen']>;
+  let baseUrl: string;
+
+  before(async () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'akkor-auth-test-'));
+    process.env.AKKOR_DATA_DIR = tmpDir;
+    resetDbForTests();
+
+    const app = createApp({ seedDemo: true });
+    await new Promise<void>((resolve) => {
+      server = app.listen(0, '127.0.0.1', () => {
+        const addr = server.address() as AddressInfo;
+        baseUrl = `http://127.0.0.1:${addr.port}`;
+        resolve();
+      });
+    });
+  });
+
+  after(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    resetDbForTests();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('requires first-run user registration, blocks unauthenticated API calls, and supports login/password/logout', async () => {
+    const status1 = (await fetch(`${baseUrl}/api/auth/status`).then((r) => r.json())) as {
+      setup_required: boolean;
+      authenticated: boolean;
+    };
+    assert.equal(status1.setup_required, true);
+    assert.equal(status1.authenticated, false);
+
+    // Unauthenticated access to /api/sheep must return 401
+    const unauthRes = await fetch(`${baseUrl}/api/sheep`);
+    assert.equal(unauthRes.status, 401);
+
+    // Register first user (sets username, password, display name & farm name)
+    const regRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: 'mehmet42',
+        password: 'gizli123',
+        display_name: 'Mehmet Kaya',
+        farm_name: 'Kaya Damızlık Çiftliği',
+      }),
+    });
+    assert.equal(regRes.status, 201);
+    const cookie = regRes.headers.get('set-cookie')?.split(';')[0] || '';
+    assert.ok(cookie.startsWith('akkor_session='));
+
+    // Authenticated access succeeds & farm name was personalized
+    const settingsRes = await fetch(`${baseUrl}/api/settings`, { headers: { Cookie: cookie } });
+    assert.equal(settingsRes.status, 200);
+    const settings = (await settingsRes.json()) as { farm_name: string; farm_owner: string };
+    assert.equal(settings.farm_name, 'Kaya Damızlık Çiftliği');
+    assert.equal(settings.farm_owner, 'Mehmet Kaya');
+
+    // Change password
+    const chgRes = await fetch(`${baseUrl}/api/auth/change-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ current_password: 'gizli123', new_password: 'yeni456' }),
+    });
+    assert.equal(chgRes.status, 200);
+
+    // Logout revokes session
+    await fetch(`${baseUrl}/api/auth/logout`, { method: 'POST', headers: { Cookie: cookie } });
+    const afterLogout = await fetch(`${baseUrl}/api/sheep`, { headers: { Cookie: cookie } });
+    assert.equal(afterLogout.status, 401);
+
+    // Old password fails, new password succeeds
+    const badLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'mehmet42', password: 'gizli123' }),
+    });
+    assert.equal(badLogin.status, 401);
+
+    const goodLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'mehmet42', password: 'yeni456' }),
+    });
+    assert.equal(goodLogin.status, 200);
   });
 });

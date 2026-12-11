@@ -1,10 +1,10 @@
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import cors from 'cors';
 import express from 'express';
 import { getDb, getDbPaths } from './db/database.js';
 import { seedDemoFlock } from './db/seed.js';
+import { createAuthRouter } from './routes/auth.js';
 import { media3dRouter } from './routes/media3d.js';
 import { pedigreePdfRouter } from './routes/pedigreePdf.js';
 import { settingsRouter } from './routes/settings.js';
@@ -13,7 +13,7 @@ import { vaccinesRouter } from './routes/vaccines.js';
 import { weightsRouter } from './routes/weights.js';
 import { broadcastSync, getConnectedClientCount, getSyncState, registerSyncClient } from './services/liveSync.js';
 
-export function createApp(options?: { seedDemo?: boolean }) {
+export function createApp(options?: { seedDemo?: boolean; disableAuth?: boolean }) {
   getDb();
   if (options?.seedDemo !== false) {
     seedDemoFlock(false);
@@ -45,58 +45,18 @@ export function createApp(options?: { seedDemo?: boolean }) {
     });
   });
 
-  // Optional Cloud Access PIN security (enabled automatically whenever AKKOR_ACCESS_PIN env var is set)
-  const accessPin = (process.env.AKKOR_ACCESS_PIN || '').trim();
-  const makeSessionToken = (pin: string) =>
-    crypto.createHmac('sha256', `akkor-pin-secret-${pin}`).update(pin).digest('hex');
+  // User Account Setup / Login / Session Protection (every PC creates its own username & password!)
+  const auth = createAuthRouter({ disableAuth: options?.disableAuth });
+  app.use('/api/auth', auth.router);
 
-  const isRequestAuthenticated = (req: express.Request): boolean => {
-    if (!accessPin) return true;
-    const cookieHeader = String(req.headers.cookie || '');
-    const match = cookieHeader.match(/(?:^|;\s*)akkor_session=([^;]+)/);
-    const token = match?.[1] || '';
-    return token === makeSessionToken(accessPin);
-  };
-
-  app.get('/api/auth/status', (req, res) => {
-    res.json({
-      pin_required: Boolean(accessPin),
-      authenticated: isRequestAuthenticated(req),
-    });
-  });
-
-  app.post('/api/auth/login', (req, res) => {
-    if (!accessPin) {
-      res.json({ ok: true, authenticated: true });
-      return;
-    }
-    const provided = String((req.body as { pin?: string })?.pin || '').trim();
-    if (provided !== accessPin) {
-      res.status(401).json({ error: 'Hatalı çiftlik giriş şifresi (PIN).' });
-      return;
-    }
-    const token = makeSessionToken(accessPin);
-    res.setHeader(
-      'Set-Cookie',
-      `akkor_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`
-    );
-    res.json({ ok: true, authenticated: true });
-  });
-
-  app.post('/api/auth/logout', (_req, res) => {
-    res.setHeader('Set-Cookie', 'akkor_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0');
-    res.json({ ok: true });
-  });
-
-  // Protect all data endpoints when AKKOR_ACCESS_PIN is configured on Cloud
-  if (accessPin) {
+  if (!options?.disableAuth) {
     app.use('/api', (req, res, next) => {
-      if (req.path === '/health' || req.path.startsWith('/auth/')) {
+      if (req.path === '/health' || req.path.startsWith('/auth')) {
         next();
         return;
       }
-      if (!isRequestAuthenticated(req)) {
-        res.status(401).json({ error: 'Oturum gerekli. Lütfen çiftlik PIN kodunu girin.' });
+      if (!auth.isAuthenticated(req)) {
+        res.status(401).json({ error: 'Oturum gerekli. Lütfen kullanıcı adı ve şifrenizle giriş yapın.' });
         return;
       }
       next();

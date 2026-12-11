@@ -1,3 +1,18 @@
+export interface AuthUser {
+  id: string;
+  username: string;
+  display_name: string;
+  role: string;
+}
+
+export interface AuthStatus {
+  setup_required: boolean;
+  auth_required: boolean;
+  pin_required: boolean;
+  authenticated: boolean;
+  user: AuthUser | null;
+}
+
 export interface ExternalParentInfo {
   ear_tag?: string;
   name?: string;

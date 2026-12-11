@@ -9,7 +9,7 @@ import {
   Tag,
 } from 'lucide-react';
 import { api } from './api/client';
-import { PinGate } from './components/auth/PinGate';
+import { AuthScreen } from './components/auth/AuthScreen';
 import { IdentityTab } from './components/details/IdentityTab';
 import { PedigreeTab } from './components/details/PedigreeTab';
 import { VaccinationTab } from './components/details/VaccinationTab';
@@ -21,12 +21,15 @@ import { BulkVaccineModal } from './components/modals/BulkVaccineModal';
 import { SettingsModal } from './components/modals/SettingsModal';
 import { PhotoTo3DModal } from './components/viewer3d/PhotoTo3DModal';
 import { Sheep3DStage } from './components/viewer3d/Sheep3DStage';
-import type { FarmSettings, FlockStats, ModelJob, Sheep } from './types/sheep';
+import type { AuthUser, FarmSettings, FlockStats, ModelJob, Sheep } from './types/sheep';
 
 type DetailTab = 'identity' | 'vaccines' | 'weights' | 'pedigree';
 
 export function App() {
   const [authState, setAuthState] = useState<'checking' | 'locked' | 'ready'>('checking');
+  const [setupRequired, setSetupRequired] = useState(false);
+  const [pinRequired, setPinRequired] = useState(false);
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [sheepList, setSheepList] = useState<Sheep[]>([]);
   const [stats, setStats] = useState<FlockStats>({
     total_animals: 0,
@@ -112,12 +115,27 @@ export function App() {
     api
       .getAuthStatus()
       .then((res) => {
-        setAuthState(res.pin_required && !res.authenticated ? 'locked' : 'ready');
+        setSetupRequired(Boolean(res.setup_required));
+        setPinRequired(Boolean(res.pin_required));
+        setCurrentUser(res.user ?? null);
+        setAuthState(res.auth_required && !res.authenticated ? 'locked' : 'ready');
       })
       .catch(() => {
         setAuthState('ready');
       });
   }, []);
+
+  const handleLogout = async () => {
+    try {
+      await api.logout();
+    } catch {
+      // ignore
+    }
+    setCurrentUser(null);
+    setSetupRequired(false);
+    setShowSettingsModal(false);
+    setAuthState('locked');
+  };
 
   // Triple-Layer Real-Time Multi-Device Sync (Phone <-> Tablet <-> PC):
   // 1) Instant SSE push with automatic reconnect
@@ -321,7 +339,17 @@ export function App() {
   }
 
   if (authState === 'locked') {
-    return <PinGate onAuthenticated={() => setAuthState('ready')} />;
+    return (
+      <AuthScreen
+        setupRequired={setupRequired}
+        pinRequired={pinRequired}
+        onAuthenticated={(user) => {
+          setCurrentUser(user);
+          setSetupRequired(false);
+          setAuthState('ready');
+        }}
+      />
+    );
   }
 
   return (
@@ -329,6 +357,7 @@ export function App() {
       <TopBar
         settings={settings}
         stats={stats}
+        currentUser={currentUser}
         syncConnected={syncConnected}
         connectedDevices={connectedDevices}
         alertFilterActive={alertOnly}
@@ -336,6 +365,7 @@ export function App() {
         onOpenAddSheep={() => setShowAddModal(true)}
         onOpenBulkVaccine={() => setShowBulkVaccineModal(true)}
         onOpenSettings={() => setShowSettingsModal(true)}
+        onLogout={handleLogout}
       />
 
       {syncToast && (
@@ -490,6 +520,7 @@ export function App() {
       {showSettingsModal && settings && (
         <SettingsModal
           settings={settings}
+          currentUser={currentUser}
           onClose={() => setShowSettingsModal(false)}
           onSaved={(updated) => setSettings(updated)}
           onDataReset={async () => {

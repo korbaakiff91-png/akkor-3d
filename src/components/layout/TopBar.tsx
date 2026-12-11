@@ -3,15 +3,17 @@ import {
   Bell,
   Box,
   Download,
+  LogOut,
   Plus,
   Scale,
   Settings,
   ShieldAlert,
   Smartphone,
   Syringe,
+  User,
   Users,
 } from 'lucide-react';
-import type { FarmSettings, FlockStats } from '../../types/sheep';
+import type { AuthUser, FarmSettings, FlockStats } from '../../types/sheep';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -21,6 +23,7 @@ interface BeforeInstallPromptEvent extends Event {
 interface TopBarProps {
   settings: FarmSettings | null;
   stats: FlockStats;
+  currentUser?: AuthUser | null;
   syncConnected?: boolean;
   connectedDevices?: number;
   alertFilterActive: boolean;
@@ -28,11 +31,13 @@ interface TopBarProps {
   onOpenAddSheep: () => void;
   onOpenBulkVaccine: () => void;
   onOpenSettings: () => void;
+  onLogout?: () => void;
 }
 
 export function TopBar({
   settings,
   stats,
+  currentUser = null,
   syncConnected = false,
   connectedDevices = 1,
   alertFilterActive,
@@ -40,6 +45,7 @@ export function TopBar({
   onOpenAddSheep,
   onOpenBulkVaccine,
   onOpenSettings,
+  onLogout,
 }: TopBarProps) {
   const totalAlerts = stats.overdue_alerts + stats.upcoming_alerts;
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -199,6 +205,19 @@ export function TopBar({
           >
             <Settings className="h-4 w-4" />
           </button>
+
+          {currentUser && onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              title={`Oturumu Kapat (${currentUser.username})`}
+              className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-2.5 py-2 text-[11px] font-semibold text-slate-300 transition hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-200 cursor-pointer"
+            >
+              <User className="h-3.5 w-3.5 text-emerald-400" />
+              <span className="hidden md:inline max-w-[90px] truncate">{currentUser.username}</span>
+              <LogOut className="h-3.5 w-3.5 text-slate-400" />
+            </button>
+          )}
         </div>
       </div>
     </header>

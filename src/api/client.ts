@@ -1,4 +1,6 @@
 import type {
+  AuthStatus,
+  AuthUser,
   FarmSettings,
   FlockStats,
   ModelJob,
@@ -247,18 +249,47 @@ export const api = {
   },
 
   getAuthStatus() {
-    return request<{ pin_required: boolean; authenticated: boolean }>('/api/auth/status');
+    return request<AuthStatus>('/api/auth/status');
+  },
+
+  registerUser(payload: {
+    username: string;
+    password: string;
+    display_name?: string;
+    farm_name?: string;
+  }) {
+    return request<{ ok: boolean; authenticated: boolean; user: AuthUser }>('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  loginUser(username: string, password: string) {
+    return request<{ ok: boolean; authenticated: boolean; user: AuthUser }>('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
   },
 
   loginPin(pin: string) {
-    return request<{ ok: boolean; authenticated: boolean }>('/api/auth/login', {
+    return request<{ ok: boolean; authenticated: boolean; user: AuthUser | null }>('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ pin }),
     });
   },
 
-  logoutPin() {
+  changePassword(current_password: string, new_password: string) {
+    return request<{ ok: boolean }>('/api/auth/change-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ current_password, new_password }),
+    });
+  },
+
+  logout() {
     return request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' });
   },
 
