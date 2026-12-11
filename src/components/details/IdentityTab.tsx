@@ -2,7 +2,12 @@ import { useEffect, useState } from 'react';
 import { Baby, Check, Loader2, Save, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
 import type { Sheep } from '../../types/sheep';
-import { BIRTH_TYPE_LABELS, SHEEP_BREEDS, getBreedProfile } from '../../utils/breeds';
+import {
+  BIRTH_TYPE_LABELS,
+  BREED_GROUPS,
+  getBreedProfile,
+  getSelectableBreeds,
+} from '../../utils/breeds';
 import { addDaysIso } from '../../utils/formatters';
 
 interface IdentityTabProps {
@@ -95,6 +100,9 @@ export function IdentityTab({ sheep, onUpdated, onDeleted }: IdentityTabProps) {
     await onDeleted();
   };
 
+  const selectableBreeds = getSelectableBreeds(form.breed);
+  const selectedBreedProfile = getBreedProfile(form.breed);
+
   return (
     <form onSubmit={handleSave} className="space-y-4">
       {error && (
@@ -127,18 +135,27 @@ export function IdentityTab({ sheep, onUpdated, onDeleted }: IdentityTabProps) {
         </label>
 
         <label className="space-y-1">
-          <span className="text-[11px] font-medium text-slate-400">Irk</span>
+          <span className="text-[11px] font-medium text-slate-400">Irk (3D Şekli Otomatik Uyarlanır)</span>
           <select
             value={form.breed}
             onChange={(e) => handleBreedChange(e.target.value)}
             className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
           >
-            {SHEEP_BREEDS.map((b) => (
-              <option key={b.name} value={b.name}>
-                {b.name}
-              </option>
+            {BREED_GROUPS.map((group) => (
+              <optgroup key={group} label={group}>
+                {selectableBreeds
+                  .filter((b) => b.group === group)
+                  .map((b) => (
+                    <option key={b.name} value={b.name}>
+                      {b.name}
+                    </option>
+                  ))}
+              </optgroup>
             ))}
           </select>
+          <p className="text-[10px] leading-snug text-emerald-300/80">
+            {selectedBreedProfile.notes}
+          </p>
         </label>
 
         <label className="space-y-1">

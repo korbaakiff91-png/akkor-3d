@@ -227,6 +227,7 @@ export function computeVaccineSummary(
     next_due_at: string | null;
     status: string;
     reminder_days_before?: number | null;
+    reminder_outcome?: string | null;
   }>
 ): VaccineSummary {
   if (records.length === 0) {
@@ -250,6 +251,14 @@ export function computeVaccineSummary(
 
   for (const r of records) {
     if (!r.next_due_at) continue;
+    // Skip reminders already resolved as administered, not_needed, or missed
+    if (
+      r.reminder_outcome === 'administered' ||
+      r.reminder_outcome === 'not_needed' ||
+      r.reminder_outcome === 'missed'
+    ) {
+      continue;
+    }
     const due = new Date(r.next_due_at);
     due.setHours(0, 0, 0, 0);
     const diffDays = Math.round((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));

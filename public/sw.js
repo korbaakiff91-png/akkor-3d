@@ -1,11 +1,10 @@
-const CACHE_NAME = 'akkor-3d-shell-v2';
+const CACHE_NAME = 'akkor-3d-offline-v3';
+const SHELL_ASSETS = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
-      cache.addAll(['/manifest.webmanifest', '/icon-192.png', '/icon-512.png']).catch(() => {})
-    )
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS).catch(() => {}))
   );
 });
 
@@ -24,9 +23,20 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  // Never intercept or cache API, SSE events, or uploaded photos/models
+  if (url.origin !== self.location.origin) return;
+  // Never cache dynamic API, SSE live sync, or uploads
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/uploads/')) {
     return;
   }
-  event.respondWith(fetch(req).catch(() => caches.match(req)));
+  event.respondWith(
+    fetch(req)
+      .then((resp) => {
+        if (resp && resp.status === 200) {
+          const clone = resp.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+        }
+        return resp;
+      })
+      .catch(() => caches.match(req).then((hit) => hit || caches.match('/')))
+  );
 });

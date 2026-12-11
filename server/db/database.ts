@@ -192,6 +192,9 @@ export function getDb(): DatabaseSync {
   if (!vacCols.some((c) => c.name === 'reminder_note')) {
     db.exec("ALTER TABLE vaccination_records ADD COLUMN reminder_note TEXT NOT NULL DEFAULT '';");
   }
+  if (!vacCols.some((c) => c.name === 'reminder_outcome')) {
+    db.exec("ALTER TABLE vaccination_records ADD COLUMN reminder_outcome TEXT NOT NULL DEFAULT 'pending';");
+  }
 
   const defaultSettings: Record<string, string> = {
     farm_name: 'AKKOR Damızlık Koyunculuk İşletmesi',

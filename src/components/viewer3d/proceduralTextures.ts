@@ -413,24 +413,24 @@ export function getSheepIrisTexture(): THREE.CanvasTexture {
 
   const irisR = 122;
   const irisGrad = ctx.createRadialGradient(cx, cy, 24, cx, cy, irisR);
-  irisGrad.addColorStop(0, '#e5b864');
-  irisGrad.addColorStop(0.45, '#c9933c');
-  irisGrad.addColorStop(0.78, '#8a5b1e');
-  irisGrad.addColorStop(0.92, '#3d260d');
-  irisGrad.addColorStop(1, '#181008');
+  irisGrad.addColorStop(0, '#b98944');
+  irisGrad.addColorStop(0.42, '#8b5c24');
+  irisGrad.addColorStop(0.75, '#583712');
+  irisGrad.addColorStop(0.91, '#2b1a09');
+  irisGrad.addColorStop(1, '#120b05');
 
   ctx.fillStyle = irisGrad;
   ctx.beginPath();
   ctx.arc(cx, cy, irisR, 0, Math.PI * 2);
   ctx.fill();
 
-  // Detailed radial golden/amber iris stroma fibers
+  // Detailed radial warm hazel-amber iris stroma fibers
   const rand = seededRandom(519);
   for (let i = 0; i < 220; i++) {
     const a = (i / 220) * Math.PI * 2;
     const r0 = 32 + rand() * 16;
     const r1 = 96 + rand() * 20;
-    ctx.strokeStyle = rand() > 0.42 ? 'rgba(255, 224, 152, 0.42)' : 'rgba(65, 36, 10, 0.36)';
+    ctx.strokeStyle = rand() > 0.45 ? 'rgba(220, 178, 108, 0.34)' : 'rgba(42, 22, 6, 0.42)';
     ctx.lineWidth = 1.4 + rand() * 1.1;
     ctx.beginPath();
     ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);

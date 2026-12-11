@@ -2,7 +2,13 @@ import { useRef, useState } from 'react';
 import { Baby, Camera, Loader2, Plus, X } from 'lucide-react';
 import { api } from '../../api/client';
 import type { ModelJob, Sheep } from '../../types/sheep';
-import { BIRTH_TYPE_LABELS, SHEEP_BREEDS, getBreedProfile } from '../../utils/breeds';
+import {
+  BIRTH_TYPE_LABELS,
+  BREED_GROUPS,
+  SHEEP_BREEDS,
+  getBreedProfile,
+  getSelectableBreeds,
+} from '../../utils/breeds';
 import { addDaysIso } from '../../utils/formatters';
 
 interface AddSheepModalProps {
@@ -45,6 +51,8 @@ export function AddSheepModal({ allSheep, onClose, onCreated }: AddSheepModalPro
 
   const rams = allSheep.filter((s) => s.gender === 'male');
   const ewes = allSheep.filter((s) => s.gender === 'female');
+  const selectableBreeds = getSelectableBreeds(form.breed);
+  const selectedBreedProfile = getBreedProfile(form.breed);
 
   const handleBreedChange = (breedName: string) => {
     const p = getBreedProfile(breedName);
@@ -143,18 +151,27 @@ export function AddSheepModal({ allSheep, onClose, onCreated }: AddSheepModalPro
             </label>
 
             <label className="space-y-1">
-              <span className="text-[11px] font-medium text-slate-400">Irk</span>
+              <span className="text-[11px] font-medium text-slate-400">Irk (3D Şekli Otomatik Uyarlanır)</span>
               <select
                 value={form.breed}
                 onChange={(e) => handleBreedChange(e.target.value)}
                 className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
               >
-                {SHEEP_BREEDS.map((b) => (
-                  <option key={b.name} value={b.name}>
-                    {b.name}
-                  </option>
+                {BREED_GROUPS.map((group) => (
+                  <optgroup key={group} label={group}>
+                    {selectableBreeds
+                      .filter((b) => b.group === group)
+                      .map((b) => (
+                        <option key={b.name} value={b.name}>
+                          {b.name}
+                        </option>
+                      ))}
+                  </optgroup>
                 ))}
               </select>
+              <p className="text-[10px] leading-snug text-emerald-300/80">
+                {selectedBreedProfile.notes}
+              </p>
             </label>
 
             <label className="space-y-1">

@@ -73,16 +73,20 @@ vaccinesRouter.post('/bulk', (req, res) => {
     const stmt = db.prepare(`
       INSERT INTO vaccination_records (
         id, sheep_id, vaccine_name, category, administered_at, next_due_at,
-        dose, batch_no, veterinarian, status, notes, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed', ?, ?)
+        dose, batch_no, veterinarian, status, notes, reminder_days_before, reminder_note, reminder_outcome, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)
     `);
 
-    let inserted = 0;
+    const leadDays = Number(b.reminder_days_before) > 0 ? Number(b.reminder_days_before) : 7;
+    const status = b.status === 'scheduled' ? 'scheduled' : 'completed';
+
+    const ids: string[] = [];
     for (const sid of sheepIds) {
       const exists = db.prepare('SELECT id FROM sheep WHERE id = ?').get(sid);
       if (!exists) continue;
+      const vid = `v-${crypto.randomUUID().slice(0, 8)}`;
       stmt.run(
-        `v-${crypto.randomUUID().slice(0, 8)}`,
+        vid,
         sid,
         vaccineName,
         String(b.category || 'mandatory'),
@@ -91,13 +95,16 @@ vaccinesRouter.post('/bulk', (req, res) => {
         String(b.dose || '2 ml SC'),
         String(b.batch_no || ''),
         String(b.veterinarian || settings.veterinarian_name || ''),
+        status,
         String(b.notes || 'Toplu sürü aşılama'),
+        leadDays,
+        String(b.reminder_note || ''),
         now
       );
-      inserted += 1;
+      ids.push(vid);
     }
 
-    res.status(201).json({ inserted });
+    res.status(201).json({ inserted: ids.length, ids });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Toplu aşılama kaydedilemedi.' });
   }
@@ -154,6 +161,100 @@ vaccinesRouter.put('/records/:vaccineId', (req, res) => {
     res.json(updated);
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Aşı hatırlatıcısı güncellenemedi.' });
+  }
+});
+
+// POST /api/vaccines/records/:vaccineId/resolve — mark due vaccine as Vuruldu (administered), Gerek Duyulmadı (not_needed), or Vurulmadı (missed)
+vaccinesRouter.post('/records/:vaccineId/resolve', (req, res) => {
+  try {
+    const db = getDb();
+    const existing = db
+      .prepare('SELECT * FROM vaccination_records WHERE id = ?')
+      .get(req.params.vaccineId) as Record<string, unknown> | undefined;
+    if (!existing) {
+      res.status(404).json({ error: 'Aşı kaydı bulunamadı.' });
+      return;
+    }
+
+    const b = (req.body || {}) as {
+      outcome?: string;
+      next_due_at?: string | null;
+      note?: string;
+    };
+    const outcome = b.outcome;
+    if (outcome !== 'administered' && outcome !== 'not_needed' && outcome !== 'missed') {
+      res.status(400).json({ error: 'Geçersiz aşı sonucu.' });
+      return;
+    }
+
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const now = new Date().toISOString();
+    const extraNote = String(b.note || '').trim();
+
+    if (outcome === 'administered') {
+      if (existing.status === 'scheduled') {
+        // Convert scheduled reminder into a completed shot and schedule next repeat if provided
+        db.prepare(`
+          UPDATE vaccination_records SET
+            status = 'completed',
+            administered_at = ?,
+            next_due_at = ?,
+            reminder_outcome = ?,
+            notes = ?
+          WHERE id = ?
+        `).run(
+          todayIso,
+          b.next_due_at ? String(b.next_due_at) : null,
+          b.next_due_at ? 'pending' : 'administered',
+          extraNote || String(existing.notes || ''),
+          req.params.vaccineId
+        );
+      } else {
+        // Mark previous record's reminder resolved and insert today's newly administered booster
+        db.prepare("UPDATE vaccination_records SET reminder_outcome = 'administered' WHERE id = ?").run(
+          req.params.vaccineId
+        );
+        const newId = `v-${crypto.randomUUID().slice(0, 8)}`;
+        db.prepare(`
+          INSERT INTO vaccination_records (
+            id, sheep_id, vaccine_name, category, administered_at, next_due_at,
+            dose, batch_no, veterinarian, status, notes, reminder_days_before, reminder_note, reminder_outcome, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed', ?, ?, ?, 'pending', ?)
+        `).run(
+          newId,
+          String(existing.sheep_id),
+          String(existing.vaccine_name),
+          String(existing.category || 'mandatory'),
+          todayIso,
+          b.next_due_at ? String(b.next_due_at) : null,
+          String(existing.dose || '2 ml SC'),
+          String(existing.batch_no || ''),
+          String(existing.veterinarian || ''),
+          extraNote || 'Hatırlatma takvimine göre tekrar dozu uygulandı',
+          Number(existing.reminder_days_before) || 7,
+          String(existing.reminder_note || ''),
+          now
+        );
+      }
+      res.json({ ok: true, outcome: 'administered' });
+      return;
+    }
+
+    // not_needed or missed
+    const existingNotes = String(existing.notes || '');
+    const mergedNotes = extraNote
+      ? existingNotes
+        ? `${existingNotes} • ${extraNote}`
+        : extraNote
+      : existingNotes;
+
+    db.prepare(
+      'UPDATE vaccination_records SET reminder_outcome = ?, notes = ? WHERE id = ?'
+    ).run(outcome, mergedNotes, req.params.vaccineId);
+
+    res.json({ ok: true, outcome });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Aşı durumu güncellenemedi.' });
   }
 });
 

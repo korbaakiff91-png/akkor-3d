@@ -176,34 +176,36 @@ export function createAnatomicalNeckGeometry(): THREE.BufferGeometry {
  * and tapered soft muzzle — zero cartoon sphere/capsule seams.
  */
 export function createAnatomicalSheepHeadGeometry(): THREE.BufferGeometry {
-  const segZ = 42; // back of cranium (-0.15) -> nose tip (+0.43)
+  const segZ = 44; // back of cranium (-0.15) -> nose tip (+0.415)
   const segR = 36;
   const zMin = -0.15;
-  const zMax = 0.43;
+  const zMax = 0.415;
 
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
 
   for (let iz = 0; iz <= segZ; iz++) {
-    const u = iz / segZ; // 0 = back skull, 0.35 = eye/brow line, 0.72 = nose bridge, 1.0 = nose tip
+    const u = iz / segZ; // 0 = back skull, 0.36 = eye/brow line, 0.72 = nose bridge, 1.0 = nose tip
     const z = zMin + u * (zMax - zMin);
-    const cap = Math.pow(Math.max(0, Math.sin(u * Math.PI)), 0.36);
+    // Softer, blunter dome cap at the muzzle tip (real sheep have a broad soft snout, never a sharp cone)
+    const capExp = u > 0.75 ? 0.28 : 0.38;
+    const cap = Math.pow(Math.max(0, Math.sin(u * Math.PI)), capExp);
 
-    // Width profile: broad skull & brow ridge tapering cleanly to a refined sheep muzzle
-    const skullW = Math.exp(-Math.pow((u - 0.28) / 0.24, 2)) * 0.148;
-    const cheekW = Math.exp(-Math.pow((u - 0.48) / 0.18, 2)) * 0.048;
-    const muzzleW = Math.exp(-Math.pow((u - 0.85) / 0.26, 2)) * 0.068;
+    // Width profile: broad skull & brow ridge tapering cleanly to a soft rounded sheep muzzle
+    const skullW = Math.exp(-Math.pow((u - 0.27) / 0.25, 2)) * 0.146;
+    const cheekW = Math.exp(-Math.pow((u - 0.50) / 0.20, 2)) * 0.056;
+    const muzzleW = Math.exp(-Math.pow((u - 0.87) / 0.25, 2)) * 0.079;
     const rx = Math.max(0.003, (skullW + cheekW + muzzleW) * cap);
 
-    // Height profile: tall cranium -> characteristic convex Roman nose bridge -> soft tapered lips
-    const craniumH = Math.exp(-Math.pow((u - 0.25) / 0.24, 2)) * 0.155;
-    const bridgeH = Math.exp(-Math.pow((u - 0.62) / 0.22, 2)) * 0.088;
-    const tipH = Math.exp(-Math.pow((u - 0.90) / 0.18, 2)) * 0.056;
+    // Height profile: rounded cranium -> gentle convex ovine nose bridge -> full soft lips
+    const craniumH = Math.exp(-Math.pow((u - 0.25) / 0.25, 2)) * 0.152;
+    const bridgeH = Math.exp(-Math.pow((u - 0.60) / 0.23, 2)) * 0.094;
+    const tipH = Math.exp(-Math.pow((u - 0.90) / 0.20, 2)) * 0.068;
     const ry = Math.max(0.003, (craniumH + bridgeH + tipH) * cap);
 
     // Centerline curves gracefully downward toward the nose (natural ovine head angle)
-    const centerY = 0.03 - Math.pow(u, 1.55) * 0.145 + Math.sin(u * Math.PI) * 0.022;
+    const centerY = 0.032 - Math.pow(u, 1.52) * 0.138 + Math.sin(u * Math.PI) * 0.02;
 
     for (let ir = 0; ir <= segR; ir++) {
       const v = ir / segR;
@@ -211,29 +213,35 @@ export function createAnatomicalSheepHeadGeometry(): THREE.BufferGeometry {
       const cosT = Math.cos(theta);
       const sinT = Math.sin(theta);
 
-      let x = cosT * rx;
+      // Slightly squircle cross-section on muzzle for authentic broad ovine lip pad
+      const muzzleSquircle = u > 0.65 ? 1 + 0.05 * Math.cos(4 * theta) * ((u - 0.65) / 0.35) : 1;
+      let x = cosT * rx * muzzleSquircle;
       let y = centerY + sinT * ry;
 
-      // Subtle brow ridge & cheek concavity around eyes (u ~ 0.36..0.52)
-      const eyeZone = Math.exp(-Math.pow((u - 0.44) / 0.09, 2));
-      const sideFactor = Math.exp(-Math.pow((Math.abs(cosT) - 0.85) / 0.25, 2));
-      if (sinT > 0.15 && sinT < 0.65) {
-        // Subtle bony brow arch above eyes
-        x *= 1 + eyeZone * sideFactor * 0.08;
-      } else if (sinT < -0.15 && sinT > -0.65) {
-        // Tapered cheek hollow below eye
-        x *= 1 - eyeZone * sideFactor * 0.09;
+      // Sculpted brow ridge & subtle recessed eye-socket hollow (u ~ 0.37..0.52)
+      const eyeZone = Math.exp(-Math.pow((u - 0.44) / 0.085, 2));
+      const sideFactor = Math.exp(-Math.pow((Math.abs(cosT) - 0.86) / 0.24, 2));
+      if (sinT > 0.22 && sinT < 0.72) {
+        // Bony supraorbital brow arch sheltering the eye from above
+        x *= 1 + eyeZone * sideFactor * 0.1;
+        y += eyeZone * sideFactor * 0.008;
+      } else if (sinT >= -0.18 && sinT <= 0.22) {
+        // Natural orbital socket recess so eyeballs nestle deeply in the skull
+        x *= 1 - eyeZone * sideFactor * 0.075;
+      } else if (sinT < -0.18 && sinT > -0.68) {
+        // Gentle cheek contour below eye
+        x *= 1 - eyeZone * sideFactor * 0.055;
       }
 
       // Characteristic convex Roman-nose arch along upper dorsal bridge
-      if (sinT > 0.45 && u > 0.45 && u < 0.88) {
-        const romanArch = Math.sin(((u - 0.45) / 0.43) * Math.PI) * 0.018 * sinT;
+      if (sinT > 0.45 && u > 0.44 && u < 0.88) {
+        const romanArch = Math.sin(((u - 0.44) / 0.44) * Math.PI) * 0.015 * sinT;
         y += romanArch;
       }
 
       // Subtle philtrum (lip cleft) indentation right at nose tip
-      if (u > 0.91 && sinT < 0.15 && Math.abs(cosT) < 0.25) {
-        y -= 0.005 * (1 - Math.abs(cosT) * 4);
+      if (u > 0.90 && sinT < 0.18 && Math.abs(cosT) < 0.28) {
+        y -= 0.005 * (1 - Math.abs(cosT) * 3.5);
       }
 
       positions.push(x, y, z);
@@ -438,6 +446,59 @@ export function createFatTailGeometry(): THREE.BufferGeometry {
 
       positions.push(x, y, z);
       uvs.push(v * 1.4, u * 1.4);
+    }
+  }
+
+  for (let i = 0; i < segY; i++) {
+    for (let j = 0; j < segR; j++) {
+      const a = i * (segR + 1) + j;
+      const b = (i + 1) * (segR + 1) + j;
+      const c = (i + 1) * (segR + 1) + (j + 1);
+      const d = i * (segR + 1) + (j + 1);
+      indices.push(a, d, b);
+      indices.push(b, d, c);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Builds a tapered organic wool-displaced upper-leg sleeve (shoulder/breech thigh skirt)
+ * so the torso fleece flows naturally down onto the upper limbs instead of looking like stick legs.
+ */
+export function createWoollyLegSleeveGeometry(
+  length: number,
+  topRadius: number,
+  botRadius: number
+): THREE.BufferGeometry {
+  const segY = 16;
+  const segR = 20;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let i = 0; i <= segY; i++) {
+    const u = i / segY; // 0 = top tucked in torso, 1 = bottom wool cuff above knee/hock
+    const y = 0.08 - u * length;
+    const env = Math.sin(Math.min(1, u * 0.9 + 0.05) * Math.PI);
+    const rBase = THREE.MathUtils.lerp(topRadius, botRadius, Math.pow(u, 0.85)) * (0.35 + 0.65 * Math.pow(env, 0.22));
+
+    for (let j = 0; j <= segR; j++) {
+      const v = j / segR;
+      const th = v * Math.PI * 2;
+      const cosT = Math.cos(th);
+      const sinT = Math.sin(th);
+      const wool = woolNoise3D(cosT * 3.2, y * 5.2, sinT * 3.2) * 0.016 * (1 - u * 0.45);
+      const x = cosT * (rBase * 0.92 + wool);
+      const z = sinT * (rBase * 1.12 + wool);
+      positions.push(x, y, z);
+      uvs.push(v * 1.3, u * 1.3);
     }
   }
 

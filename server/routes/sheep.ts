@@ -69,6 +69,7 @@ function enrichSheepRow(row: SheepRow) {
     notes: string;
     reminder_days_before?: number;
     reminder_note?: string;
+    reminder_outcome?: string;
   }>;
 
   const photos = db

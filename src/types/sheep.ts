@@ -64,6 +64,7 @@ export interface VaccinationRecord {
   notes: string;
   reminder_days_before?: number;
   reminder_note?: string;
+  reminder_outcome?: 'pending' | 'administered' | 'not_needed' | 'missed';
 }
 
 export interface SheepPhoto {

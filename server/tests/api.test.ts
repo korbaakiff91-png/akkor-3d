@@ -198,6 +198,104 @@ describe('AKKOR 3D Full-Stack API Integration Tests', () => {
     assert.equal(restored.restored, true);
     assert.equal(restored.sheep_count, backup.sheep.length);
   });
+
+  it('supports bulk same-dose vaccination and 3-outcome due reminder resolution (administered / not_needed / missed)', async () => {
+    const listRes = await fetch(`${baseUrl}/api/sheep`);
+    const listBody = (await listRes.json()) as { items: Array<{ id: string }> };
+    const list = listBody.items;
+    assert.ok(list.length >= 2);
+    const targetIds = [list[0].id, list[1].id];
+
+    // 1. Bulk assign same injection & dose with an already-due repeat date
+    const bulkRes = await fetch(`${baseUrl}/api/vaccines/bulk`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sheep_ids: targetIds,
+        vaccine_name: 'Enterotoksemi (Karma / Çelerme)',
+        dose: '2 ml (Deri Altı)',
+        administered_at: '2025-01-10',
+        next_due_at: '2025-07-10',
+        reminder_days_before: 7,
+        reminder_note: 'Test hatırlatıcı',
+      }),
+    });
+    assert.equal(bulkRes.status, 201);
+    const bulkBody = (await bulkRes.json()) as { inserted: number; ids: string[] };
+    assert.equal(bulkBody.inserted, 2);
+
+    // 2. Resolve first sheep's overdue reminder as 'not_needed' -> verify DB outcome
+    const resNotNeeded = await fetch(
+      `${baseUrl}/api/vaccines/records/${bulkBody.ids[0]}/resolve`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ outcome: 'not_needed' }),
+      }
+    );
+    assert.equal(resNotNeeded.status, 200);
+    const bodyNotNeeded = (await resNotNeeded.json()) as { ok: boolean; outcome: string };
+    assert.equal(bodyNotNeeded.ok, true);
+    assert.equal(bodyNotNeeded.outcome, 'not_needed');
+
+    const sheep0After = (await fetch(`${baseUrl}/api/sheep/${targetIds[0]}`).then((r) =>
+      r.json()
+    )) as { vaccines: Array<{ id: string; reminder_outcome: string }> };
+    const rec0 = sheep0After.vaccines.find((v) => v.id === bulkBody.ids[0]);
+    assert.equal(rec0?.reminder_outcome, 'not_needed');
+
+    // 3. Resolve second sheep's overdue reminder as 'administered' with auto next repeat date
+    const resAdmin = await fetch(
+      `${baseUrl}/api/vaccines/records/${bulkBody.ids[1]}/resolve`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          outcome: 'administered',
+          next_due_at: '2027-06-11',
+        }),
+      }
+    );
+    assert.equal(resAdmin.status, 200);
+    const bodyAdmin = (await resAdmin.json()) as { ok: boolean; outcome: string };
+    assert.equal(bodyAdmin.ok, true);
+    assert.equal(bodyAdmin.outcome, 'administered');
+
+    const sheep1After = (await fetch(`${baseUrl}/api/sheep/${targetIds[1]}`).then((r) =>
+      r.json()
+    )) as { vaccines: Array<{ id: string; vaccine_name: string; next_due_at: string | null; reminder_outcome: string }> };
+    const origRec1 = sheep1After.vaccines.find((v) => v.id === bulkBody.ids[1]);
+    assert.equal(origRec1?.reminder_outcome, 'administered');
+    const boosterRec = sheep1After.vaccines.find(
+      (v) => v.id !== bulkBody.ids[1] && v.next_due_at === '2027-06-11'
+    );
+    assert.ok(boosterRec);
+    assert.equal(boosterRec?.vaccine_name, 'Enterotoksemi (Karma / Çelerme)');
+
+    // 4. Also test 'missed' outcome on a freshly scheduled record
+    const schedRes = await fetch(`${baseUrl}/api/sheep/${targetIds[0]}/vaccines`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        vaccine_name: 'Şap (FMD) Aşısı',
+        dose: '2 ml',
+        administered_at: '2025-05-01',
+        next_due_at: '2025-05-01',
+        status: 'scheduled',
+      }),
+    });
+    assert.equal(schedRes.status, 201);
+    const schedRec = (await schedRes.json()) as { id: string };
+    const resMissed = await fetch(`${baseUrl}/api/vaccines/records/${schedRec.id}/resolve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ outcome: 'missed' }),
+    });
+    assert.equal(resMissed.status, 200);
+    const bodyMissed = (await resMissed.json()) as { ok: boolean; outcome: string };
+    assert.equal(bodyMissed.ok, true);
+    assert.equal(bodyMissed.outcome, 'missed');
+  });
 });
 
 describe('AKKOR 3D User Accounts & First-Run Setup Tests', () => {

@@ -487,6 +487,7 @@ export function App() {
                 {activeTab === 'vaccines' && (
                   <VaccinationTab
                     sheep={selectedSheep}
+                    allSheep={sheepList}
                     defaultVet={settings?.veterinarian_name}
                     onUpdated={refreshAll}
                   />

@@ -112,13 +112,34 @@ export const api = {
     dose?: string;
     batch_no?: string;
     veterinarian?: string;
+    status?: 'completed' | 'scheduled';
     notes?: string;
+    reminder_days_before?: number;
+    reminder_note?: string;
   }) {
     return request<{ inserted: number }>('/api/vaccines/bulk', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
+  },
+
+  resolveVaccineReminder(
+    vaccineId: string,
+    payload: {
+      outcome: 'administered' | 'not_needed' | 'missed';
+      next_due_at?: string | null;
+      note?: string;
+    }
+  ) {
+    return request<{ ok: boolean; outcome: string }>(
+      `/api/vaccines/records/${encodeURIComponent(vaccineId)}/resolve`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }
+    );
   },
 
   updateVaccine(

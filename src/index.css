@@ -2,12 +2,12 @@
 
 @layer base {
   body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', Arial, sans-serif;
     overflow-x: hidden;
   }
 
   .font-mono-tag {
-    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    font-family: 'Cascadia Mono', Consolas, 'Courier New', ui-monospace, SFMono-Regular, monospace;
   }
 }
 
