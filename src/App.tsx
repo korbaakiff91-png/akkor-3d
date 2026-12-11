@@ -21,7 +21,7 @@ import { BulkVaccineModal } from './components/modals/BulkVaccineModal';
 import { SettingsModal } from './components/modals/SettingsModal';
 import { PhotoTo3DModal } from './components/viewer3d/PhotoTo3DModal';
 import { Sheep3DStage } from './components/viewer3d/Sheep3DStage';
-import type { FarmSettings, FlockStats, ModelJob, Sheep } from './types/sheep';
+import type { FarmSettings, FlockStats, GlbEyesConfig, ModelJob, Sheep } from './types/sheep';
 
 type DetailTab = 'identity' | 'vaccines' | 'weights' | 'pedigree';
 
@@ -279,6 +279,12 @@ export function App() {
     await refreshAll();
   };
 
+  const handleUpdateGlbEyes = async (config: GlbEyesConfig | null) => {
+    if (!selectedSheep) return;
+    await api.updateSheep(selectedSheep.id, { glb_eyes_config: config });
+    await refreshAll();
+  };
+
   const handleExportPedigreePdf = async (snapshotDataUrl: string | null) => {
     if (!selectedSheep) return;
     setPdfLoading(true);
@@ -377,6 +383,7 @@ export function App() {
             onExportPedigreePdf={handleExportPedigreePdf}
             onSelectTab={(tab) => setActiveTab(tab)}
             onToggleModelMode={handleToggleModelMode}
+            onUpdateGlbEyes={handleUpdateGlbEyes}
             pdfLoading={pdfLoading}
           />
         </section>

@@ -146,7 +146,7 @@ export async function pollModel3DJob(jobId: string): Promise<ModelJobRow | null>
       ).run('succeeded', publicPath, now, job.id);
 
       db.prepare(
-        "UPDATE sheep SET active_model_type = 'glb', model_glb_path = ?, updated_at = ? WHERE id = ?"
+        "UPDATE sheep SET active_model_type = 'glb', model_glb_path = ?, glb_eyes_json = NULL, updated_at = ? WHERE id = ?"
       ).run(publicPath, now, job.sheep_id);
 
       broadcastSync('model3d', 'COMPLETED');

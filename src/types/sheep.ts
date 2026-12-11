@@ -92,6 +92,18 @@ export interface VaccineSummary {
   total_count: number;
 }
 
+export interface GlbEyePlacement {
+  pos: [number, number, number];
+  normal: [number, number, number];
+}
+
+export interface GlbEyesConfig {
+  enabled: boolean;
+  scale?: number;
+  left?: GlbEyePlacement | null;
+  right?: GlbEyePlacement | null;
+}
+
 export interface Sheep {
   id: string;
   ear_tag: string;
@@ -115,6 +127,7 @@ export interface Sheep {
   active_model_type: 'parametric' | 'glb';
   model_glb_path: string | null;
   model_snapshot_path: string | null;
+  glb_eyes_config?: GlbEyesConfig | null;
   notes: string;
   primary_photo: string | null;
   photo_count: number;

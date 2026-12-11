@@ -266,29 +266,29 @@ export function PhotoTo3DModal({
         {/* Body */}
         <div className="max-h-[70vh] overflow-y-auto p-5 space-y-4">
           {selectedProvider === 'huggingface' && !settings?.has_hf_token && (
-            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-[11px] leading-relaxed text-amber-200">
-              <strong>İpucu — Göz ve Yüz Renkleri Boyalı Fotogerçekçi 3D İçin:</strong> Anahtarsız hızlı
-              ücretsiz motor sadece 3D şekil/heykel üretir. Hayvanın <strong>göz, kulak ve yün renklerinin
-              fotoğraftan birebir 2048px boyanması</strong> için sağ üstteki <strong>Ayarlar</strong>{' '}
-              menüsüne ücretsiz bir{' '}
+            <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2.5 text-[11px] leading-relaxed text-emerald-100">
+              <strong>Otomatik 3D Göz + Yün Dokusu Aktif:</strong> Fotoğraftan üretilen ücretsiz 3D
+              modelin yüzüne <strong>gerçekçi, yatay gözbebekli ve göz kırpan 3D koyun gözleri</strong>{' '}
+              otomatik olarak yerleştirilir (isterseniz sahneden <em>Konumlandır</em> ile ince ayar da
+              yapabilirsiniz). Fotoğraftaki birebir 2048px renk boyaması için opsiyonel olarak Ayarlar’a{' '}
               <a
                 href="https://huggingface.co/settings/tokens"
                 target="_blank"
                 rel="noreferrer"
-                className="font-bold text-amber-100 underline"
+                className="font-bold text-emerald-200 underline"
               >
                 HuggingFace Token (hf_...)
               </a>{' '}
-              (Microsoft TRELLIS.2 için) veya{' '}
+              veya{' '}
               <a
                 href="https://platform.tripo3d.ai/api-keys"
                 target="_blank"
                 rel="noreferrer"
-                className="font-bold text-amber-100 underline"
+                className="font-bold text-emerald-200 underline"
               >
                 Tripo3D Anahtarı (tsk_...)
               </a>{' '}
-              ekleyip tekrar 3D üretebilirsiniz.
+              ekleyebilirsiniz.
             </div>
           )}
 

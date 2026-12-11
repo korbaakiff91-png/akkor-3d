@@ -33,6 +33,7 @@ interface SheepRow {
   active_model_type: 'parametric' | 'glb';
   model_glb_path: string | null;
   model_snapshot_path: string | null;
+  glb_eyes_json?: string | null;
   notes: string;
   created_at: string;
   updated_at: string;
@@ -88,6 +89,7 @@ function enrichSheepRow(row: SheepRow) {
     has_horns: Boolean(row.has_horns),
     external_mother_info: row.external_mother_info ? JSON.parse(row.external_mother_info) : null,
     external_father_info: row.external_father_info ? JSON.parse(row.external_father_info) : null,
+    glb_eyes_config: row.glb_eyes_json ? JSON.parse(row.glb_eyes_json) : null,
     primary_photo: photos[0]?.file_path ?? null,
     photo_count: photos.length,
     weight_stats: weightStats,
@@ -319,6 +321,7 @@ sheepRouter.put('/:id', (req, res) => {
         external_mother_info = ?,
         external_father_info = ?,
         active_model_type = ?,
+        glb_eyes_json = ?,
         notes = ?,
         updated_at = ?
       WHERE id = ?
@@ -350,6 +353,11 @@ sheepRouter.put('/:id', (req, res) => {
           : null
         : existing.external_father_info,
       b.active_model_type !== undefined ? String(b.active_model_type) : existing.active_model_type,
+      b.glb_eyes_config !== undefined
+        ? b.glb_eyes_config
+          ? JSON.stringify(b.glb_eyes_config)
+          : null
+        : (existing.glb_eyes_json ?? null),
       b.notes !== undefined ? String(b.notes) : existing.notes,
       now,
       req.params.id

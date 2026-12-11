@@ -7,20 +7,25 @@ import {
   Activity,
   Box,
   Camera,
+  Crosshair,
+  Eye,
+  EyeOff,
   FileDown,
   Footprints,
   Grid3x3,
   Layers,
   Loader2,
   MapPin,
+  Minus,
   Moon,
+  Plus,
   RotateCcw,
   RotateCw,
   Sparkles,
   Sprout,
   Sun,
 } from 'lucide-react';
-import type { ModelJob, Sheep } from '../../types/sheep';
+import type { GlbEyePlacement, GlbEyesConfig, ModelJob, Sheep } from '../../types/sheep';
 import { GlbSheepModel } from './GlbSheepModel';
 import { ModelHotspots } from './ModelHotspots';
 import { ParametricSheep, type SheepAnimationMode } from './ParametricSheep';
@@ -157,6 +162,7 @@ interface Sheep3DStageProps {
   onExportPedigreePdf: (snapshotDataUrl: string | null) => void;
   onSelectTab: (tab: 'identity' | 'weights' | 'vaccines' | 'pedigree') => void;
   onToggleModelMode: (mode: 'parametric' | 'glb') => void;
+  onUpdateGlbEyes?: (config: GlbEyesConfig | null) => Promise<void> | void;
   pdfLoading?: boolean;
 }
 
@@ -167,6 +173,7 @@ export function Sheep3DStage({
   onExportPedigreePdf,
   onSelectTab,
   onToggleModelMode,
+  onUpdateGlbEyes,
   pdfLoading = false,
 }: Sheep3DStageProps) {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
@@ -184,6 +191,9 @@ export function Sheep3DStage({
   const [animMode, setAnimMode] = useState<SheepAnimationMode>('idle');
   const [canvasKey, setCanvasKey] = useState(0);
   const [contextLost, setContextLost] = useState(false);
+  const [eyePickStep, setEyePickStep] = useState<'left' | 'right' | null>(null);
+  const [draftLeftEye, setDraftLeftEye] = useState<GlbEyePlacement | null>(null);
+  const [localEyesOverride, setLocalEyesOverride] = useState<GlbEyesConfig | null | undefined>(undefined);
   const [isPageVisible, setIsPageVisible] = useState(
     typeof document === 'undefined' ? true : document.visibilityState === 'visible'
   );
@@ -198,7 +208,77 @@ export function Sheep3DStage({
 
   useEffect(() => {
     resetCamera();
-  }, [sheep?.id, resetCamera]);
+    setEyePickStep(null);
+    setDraftLeftEye(null);
+    setLocalEyesOverride(undefined);
+  }, [sheep?.id, sheep?.model_glb_path, resetCamera]);
+
+  const effectiveEyesConfig: GlbEyesConfig | null =
+    localEyesOverride !== undefined ? localEyesOverride : (sheep?.glb_eyes_config ?? null);
+
+  const commitEyesConfig = useCallback(
+    async (next: GlbEyesConfig | null) => {
+      setLocalEyesOverride(next);
+      await onUpdateGlbEyes?.(next);
+    },
+    [onUpdateGlbEyes]
+  );
+
+  const handleToggleGlbEyes = () => {
+    const currentlyEnabled = effectiveEyesConfig ? effectiveEyesConfig.enabled : true;
+    const next: GlbEyesConfig = {
+      enabled: !currentlyEnabled,
+      scale: effectiveEyesConfig?.scale ?? 1.0,
+      left: effectiveEyesConfig?.left ?? null,
+      right: effectiveEyesConfig?.right ?? null,
+    };
+    commitEyesConfig(next);
+  };
+
+  const handleAdjustEyeScale = (delta: number) => {
+    const curScale = effectiveEyesConfig?.scale ?? 1.0;
+    const nextScale = Number(THREE.MathUtils.clamp(curScale + delta, 0.65, 1.65).toFixed(2));
+    commitEyesConfig({
+      enabled: true,
+      scale: nextScale,
+      left: effectiveEyesConfig?.left ?? null,
+      right: effectiveEyesConfig?.right ?? null,
+    });
+  };
+
+  const handleStartEyePick = () => {
+    if (eyePickStep) {
+      setEyePickStep(null);
+      setDraftLeftEye(null);
+      return;
+    }
+    setAutoRotate(false);
+    setDraftLeftEye(null);
+    setEyePickStep('left');
+  };
+
+  const handlePickEyePoint = (side: 'left' | 'right', placement: GlbEyePlacement) => {
+    if (side === 'left') {
+      setDraftLeftEye(placement);
+      setLocalEyesOverride({
+        enabled: true,
+        scale: effectiveEyesConfig?.scale ?? 1.0,
+        left: placement,
+        right: effectiveEyesConfig?.right ?? null,
+      });
+      setEyePickStep('right');
+    } else {
+      const next: GlbEyesConfig = {
+        enabled: true,
+        scale: effectiveEyesConfig?.scale ?? 1.0,
+        left: draftLeftEye ?? effectiveEyesConfig?.left ?? null,
+        right: placement,
+      };
+      setEyePickStep(null);
+      setDraftLeftEye(null);
+      commitEyesConfig(next);
+    }
+  };
 
   const recoverWebGLIfLost = useCallback(() => {
     const gl = r3fRef.current?.gl;
@@ -309,8 +389,69 @@ export function Sheep3DStage({
           </div>
         </div>
 
-        {/* Right Top Controls: Animation Mode + Model Mode */}
+        {/* Right Top Controls: Animation Mode + GLB 3D Eyes + Model Mode */}
         <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
+          {useGlb && (
+            <div className="flex items-center gap-1 rounded-xl border border-slate-700/70 bg-slate-950/85 p-1 backdrop-blur-md">
+              <button
+                type="button"
+                onClick={handleToggleGlbEyes}
+                title="3D Gözleri Aç / Kapat"
+                className={`flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                  (effectiveEyesConfig ? effectiveEyesConfig.enabled : true)
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {(effectiveEyesConfig ? effectiveEyesConfig.enabled : true) ? (
+                  <Eye className="h-3.5 w-3.5" />
+                ) : (
+                  <EyeOff className="h-3.5 w-3.5" />
+                )}
+                <span>3D Göz</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleStartEyePick}
+                title="Koyunun yüzüne tıklayarak sol ve sağ göz yerini tam ayarla"
+                className={`flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                  eyePickStep
+                    ? 'bg-amber-500/25 text-amber-200 border border-amber-400/50'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                <Crosshair className="h-3.5 w-3.5" />
+                <span>{eyePickStep ? 'İptal' : 'Konumlandır'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleAdjustEyeScale(-0.12)}
+                title="Gözleri Küçült"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
+              >
+                <Minus className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleAdjustEyeScale(0.12)}
+                title="Gözleri Büyüt"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
+              >
+                <Plus className="h-3 w-3" />
+              </button>
+              {effectiveEyesConfig && (
+                <button
+                  type="button"
+                  onClick={() => commitEyesConfig(null)}
+                  title="Otomatik Göz Algılamaya Sıfırla"
+                  className="rounded-lg px-1.5 py-1 text-[10px] font-semibold text-slate-400 hover:bg-slate-800 hover:text-emerald-300 cursor-pointer"
+                >
+                  Oto
+                </button>
+              )}
+            </div>
+          )}
+
           {!useGlb && (
             <div className="flex items-center gap-1 rounded-xl border border-slate-700/70 bg-slate-950/80 p-1 backdrop-blur-md">
               {[
@@ -375,6 +516,15 @@ export function Sheep3DStage({
           </div>
         </div>
       </div>
+
+      {/* Interactive Click-on-Face Eye Placement Banner */}
+      {useGlb && eyePickStep && (
+        <div className="pointer-events-none absolute inset-x-4 top-20 z-20 mx-auto max-w-md rounded-xl border border-amber-400/60 bg-slate-950/92 px-4 py-2 text-center text-xs font-semibold text-amber-200 shadow-xl backdrop-blur-md">
+          {eyePickStep === 'left'
+            ? '1/2 — Koyunun 3D yüzünde SOL GÖZ noktasına tıklayın'
+            : '2/2 — Şimdi SAĞ GÖZ noktasına tıklayın (tüm cihazlara kaydedilir)'}
+        </div>
+      )}
 
       {/* Live AI 3D Processing or Error Banner */}
       {isJobRunning && (
@@ -544,6 +694,9 @@ export function Sheep3DStage({
                     coatColorHex={sheep.coat_color_hex}
                     faceColorHex={sheep.face_color_hex}
                     wireframe={wireframe}
+                    eyesConfig={effectiveEyesConfig}
+                    eyePickStep={eyePickStep}
+                    onPickEyePoint={handlePickEyePoint}
                     onBodyClick={() => onSelectTab('identity')}
                   />
                 </ModelErrorBoundary>

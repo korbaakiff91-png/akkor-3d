@@ -152,6 +152,12 @@ export function getDb(): DatabaseSync {
     CREATE INDEX IF NOT EXISTS idx_jobs_sheep ON model_jobs(sheep_id, created_at);
   `);
 
+  // Safe idempotent schema migrations for existing databases
+  const sheepCols = db.prepare('PRAGMA table_info(sheep)').all() as Array<{ name: string }>;
+  if (!sheepCols.some((c) => c.name === 'glb_eyes_json')) {
+    db.exec('ALTER TABLE sheep ADD COLUMN glb_eyes_json TEXT;');
+  }
+
   const defaultSettings: Record<string, string> = {
     farm_name: 'AKKOR Damızlık Koyunculuk İşletmesi',
     farm_code: 'TR-42-004819',
