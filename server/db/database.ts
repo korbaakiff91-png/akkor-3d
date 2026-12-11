@@ -177,11 +177,11 @@ export function getDb(): DatabaseSync {
 
   const defaultSettings: Record<string, string> = {
     farm_name: 'AKKOR Damızlık Koyunculuk İşletmesi',
-    farm_code: 'TR-42-004819',
-    farm_location: 'Konya / Karapınar, Türkiye',
-    farm_owner: 'Akif Bey',
-    veterinarian_name: 'Vet. Hek. Mehmet Yılmaz',
-    veterinarian_license: 'TVHB-42-1894',
+    farm_code: 'TR-00-000001',
+    farm_location: 'Türkiye',
+    farm_owner: 'İşletme Sahibi',
+    veterinarian_name: 'Sorumlu Veteriner Hekim',
+    veterinarian_license: 'TVHB-00-0000',
     farm_logo_path: '',
     ai_provider: 'parametric',
     tripo_api_key: '',

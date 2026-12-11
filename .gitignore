@@ -13,8 +13,10 @@ data/
 .env
 .env.*
 
-# Compiled Windows launcher binary (C# source in launcher/AkkorLauncher.cs is tracked)
+# Compiled Windows launcher binary & portable release archives
 AKKOR-3D.exe
+AKKOR-3D-Portable.zip
+release/
 
 # Logs & OS junk
 *.log

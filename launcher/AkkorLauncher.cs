@@ -30,10 +30,24 @@ namespace AkkorLauncher
 
             try
             {
+                if (!File.Exists(serverScript))
+                {
+                    if (!serverOnly)
+                    {
+                        MessageBox.Show(
+                            "AKKOR 3D dosyaları bulunamadı.\n\nEğer uygulamayı doğrudan ZIP dosyasının içinden açtıysanız, lütfen önce ZIP dosyasına sağ tıklayıp \"Tümünü Ayıkla\" diyerek bir klasöre çıkarın ve klasör içindeki AKKOR-3D.exe dosyasını çalıştırın.",
+                            "AKKOR 3D — Klasöre Çıkarın",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Information
+                        );
+                    }
+                    return;
+                }
+
                 if (!IsServerHealthy())
                 {
                     StartNodeServer(appDir, serverScript, logPath);
-                    for (int i = 0; i < 32; i++)
+                    for (int i = 0; i < 48; i++)
                     {
                         Thread.Sleep(250);
                         if (IsServerHealthy()) break;
@@ -48,7 +62,7 @@ namespace AkkorLauncher
                 if (!IsServerHealthy())
                 {
                     MessageBox.Show(
-                        "AKKOR 3D sunucusu başlatılamadı.\n\nLütfen Node.js kurulu olduğundan emin olun ve 'data\\launcher.log' dosyasını kontrol edin.",
+                        "AKKOR 3D sunucusu başlatılamadı.\n\nAntivirüs yazılımınız engelliyor olabilir veya 3001 portu başka bir uygulama tarafından kullanılıyor olabilir.\nDetay için 'data\\launcher.log' dosyasına bakabilirsiniz.",
                         "AKKOR 3D — Başlatma Hatası",
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Warning
@@ -100,8 +114,10 @@ namespace AkkorLauncher
 
         private static void StartNodeServer(string appDir, string serverScript, string logPath)
         {
+            string bundledNode = Path.Combine(appDir, "runtime", "node.exe");
             string[] nodeCandidates = new[]
             {
+                bundledNode,
                 @"C:\Program Files\nodejs\node.exe",
                 @"C:\Program Files (x86)\nodejs\node.exe",
                 "node.exe"
@@ -115,11 +131,6 @@ namespace AkkorLauncher
                     nodeExe = c;
                     break;
                 }
-            }
-
-            if (!File.Exists(serverScript))
-            {
-                throw new FileNotFoundException("Sunucu dosyası bulunamadı: " + serverScript);
             }
 
             var psi = new ProcessStartInfo
@@ -144,12 +155,14 @@ namespace AkkorLauncher
 
         private static void OpenAppWindow(string url)
         {
+            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             string[] browserCandidates = new[]
             {
                 @"C:\Program Files\Google\Chrome\Application\chrome.exe",
                 @"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-                @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-                @"C:\Program Files\Microsoft\Edge\Application\msedge.exe"
+                Path.Combine(localAppData, @"Google\Chrome\Application\chrome.exe"),
+                @"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+                @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
             };
 
             foreach (var browser in browserCandidates)
